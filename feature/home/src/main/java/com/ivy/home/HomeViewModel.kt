@@ -12,11 +12,9 @@ import com.ivy.base.legacy.Transaction
 import com.ivy.base.legacy.TransactionHistoryItem
 import com.ivy.base.time.TimeConverter
 import com.ivy.base.time.TimeProvider
-import com.ivy.data.model.primitive.AssetCode
 import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.mapper.TransactionMapper
 import com.ivy.domain.features.Features
-import com.ivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.ivy.frp.fixUnit
 import com.ivy.frp.then
 import com.ivy.frp.thenInvokeAfter
@@ -53,6 +51,8 @@ import com.ivy.wallet.domain.action.viewmodel.home.UpdateAccCacheAct
 import com.ivy.wallet.domain.action.viewmodel.home.UpdateCategoriesCacheAct
 import com.ivy.wallet.domain.action.wallet.CalcIncomeExpenseAct
 import com.ivy.wallet.domain.action.wallet.CalcWalletBalanceAct
+import com.ivy.wallet.domain.deprecated.logic.MonthlyBills
+import com.ivy.wallet.domain.deprecated.logic.MonthlyBillsLogic
 import com.ivy.wallet.domain.deprecated.logic.PlannedPaymentsLogic
 import com.ivy.wallet.domain.pure.data.ClosedTimeRange
 import com.ivy.wallet.domain.pure.data.IncomeExpensePair
@@ -64,6 +64,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import javax.inject.Inject
+import timber.log.Timber
+import java.util.UUID
 
 @Stable
 @HiltViewModel
@@ -71,6 +73,7 @@ class HomeViewModel @Inject constructor(
     private val ivyContext: IvyWalletCtx,
     private val nav: Navigation,
     private val plannedPaymentsLogic: PlannedPaymentsLogic,
+    private val monthlyBillsLogic: MonthlyBillsLogic,
     private val customerJourneyLogic: CustomerJourneyCardsProvider,
     private val historyWithDateDivsAct: HistoryWithDateDivsAct,
     private val calcIncomeExpenseAct: CalcIncomeExpenseAct,
@@ -88,7 +91,6 @@ class HomeViewModel @Inject constructor(
     private val updateSettingsAct: UpdateSettingsAct,
     private val updateAccCacheAct: UpdateAccCacheAct,
     private val updateCategoriesCacheAct: UpdateCategoriesCacheAct,
-    private val syncExchangeRatesUseCase: SyncExchangeRatesUseCase,
     private val transactionMapper: TransactionMapper,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
@@ -129,6 +131,8 @@ class HomeViewModel @Inject constructor(
     )
     private var customerJourneyCards by
     mutableStateOf<ImmutableList<CustomerJourneyCardModel>>(persistentListOf())
+    private var monthlyBills by mutableStateOf(MonthlyBills.Empty)
+    private var monthlyBillsExpanded by mutableStateOf(true)
     private var hideBalance by mutableStateOf(false)
     private var hideIncome by mutableStateOf(false)
     private var expanded by mutableStateOf(true)
@@ -151,6 +155,8 @@ class HomeViewModel @Inject constructor(
             upcoming = getUpcoming(),
             overdue = getOverdue(),
             customerJourneyCards = getCustomerJourneyCards(),
+            monthlyBills = monthlyBills,
+            monthlyBillsExpanded = monthlyBillsExpanded,
             hideBalance = getHideBalance(),
             expanded = getExpanded(),
             hideIncome = getHideIncome(),
@@ -252,11 +258,20 @@ class HomeViewModel @Inject constructor(
                 HomeEvent.SwitchTheme -> switchTheme()
                 is HomeEvent.DismissCustomerJourneyCard -> dismissCustomerJourneyCard(event.card)
                 is HomeEvent.SetExpanded -> setExpanded(event.expanded)
+                is HomeEvent.PayMonthlyBill -> payMonthlyBill(event.ruleId)
+                is HomeEvent.SetMonthlyBillsExpanded -> monthlyBillsExpanded = event.expanded
             }
         }
     }
 
     private suspend fun start() {
+        // Autopay rules whose scheduled day arrived are logged before the data is loaded
+        try {
+            monthlyBillsLogic.runAutopay()
+        } catch (e: Exception) {
+            Timber.e(e, "Autopay failed")
+        }
+
         suspend {
             val startDay = startDayOfMonthAct(Unit)
             ivyContext.initSelectedPeriodInMemory(
@@ -292,7 +307,7 @@ class HomeViewModel @Inject constructor(
         )
     } then ::loadAppBaseData then ::loadIncomeExpenseBalance then
             ::loadBuffer then ::loadTrnHistory then
-            ::loadDueTrns thenInvokeAfter ::loadCustomerJourney
+            ::loadDueTrns then ::loadCustomerJourney thenInvokeAfter ::loadMonthlyBills
 
     private suspend fun loadAppBaseData(
         input: Pair<Settings, ClosedTimeRange>
@@ -404,6 +419,15 @@ class HomeViewModel @Inject constructor(
             customerJourneyLogic.loadCards().toImmutableList()
         }
     }
+
+    private suspend fun loadMonthlyBills(unit: Unit) {
+        monthlyBills = monthlyBillsLogic.load()
+    }
+
+    private suspend fun payMonthlyBill(ruleId: UUID) {
+        monthlyBillsLogic.markPaid(ruleId)
+        reload()
+    }
 // -----------------------------------------------------------------
 
     private fun setUpcomingExpanded(expanded: Boolean) {
@@ -468,11 +492,6 @@ class HomeViewModel @Inject constructor(
             baseCurrency = newCurrency
         )
     } then updateSettingsAct then {
-        // update exchange rates from POV of the new base currency
-        AssetCode.from(newCurrency).onRight {
-            syncExchangeRatesUseCase.sync(it)
-        }
-    } then {
         reload()
     }
 

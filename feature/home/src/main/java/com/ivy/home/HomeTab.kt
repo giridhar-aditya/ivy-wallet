@@ -64,6 +64,8 @@ import com.ivy.wallet.ui.theme.modal.DeleteModal
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.math.BigDecimal
+import com.ivy.wallet.domain.deprecated.logic.MonthlyBills
+import java.util.UUID
 
 @ExperimentalAnimationApi
 @ExperimentalFoundationApi
@@ -189,6 +191,10 @@ fun BoxWithConstraintsScope.HomeUi(
             history = uiState.history,
 
             customerJourneyCards = uiState.customerJourneyCards,
+            monthlyBills = uiState.monthlyBills,
+            monthlyBillsExpanded = uiState.monthlyBillsExpanded,
+            onPayMonthlyBill = { onEvent(HomeEvent.PayMonthlyBill(it)) },
+            setMonthlyBillsExpanded = { onEvent(HomeEvent.SetMonthlyBillsExpanded(it)) },
             shouldShowAccountSpecificColorInTransactions = uiState.shouldShowAccountSpecificColorInTransactions,
 
             onPayOrGet = forward<Transaction>() then2 {
@@ -312,7 +318,11 @@ fun HomeLazyColumn(
     onHiddenIncomeClick: () -> Unit,
     onSkipTransaction: (Transaction) -> Unit,
     onSkipAllTransactions: (List<Transaction>) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    monthlyBills: MonthlyBills = MonthlyBills.Empty,
+    monthlyBillsExpanded: Boolean = true,
+    onPayMonthlyBill: (UUID) -> Unit = {},
+    setMonthlyBillsExpanded: (Boolean) -> Unit = {},
 ) {
     val ivyContext = ivyWalletCtx()
 
@@ -367,6 +377,15 @@ fun HomeLazyColumn(
             CustomerJourney(
                 customerJourneyCards = customerJourneyCards,
                 onDismiss = onDismiss
+            )
+        }
+
+        item {
+            MonthlyBillsCard(
+                monthlyBills = monthlyBills,
+                expanded = monthlyBillsExpanded,
+                onExpandedChange = setMonthlyBillsExpanded,
+                onPaid = onPayMonthlyBill
             )
         }
 

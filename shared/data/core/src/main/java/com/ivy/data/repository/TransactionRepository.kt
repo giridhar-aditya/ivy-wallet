@@ -187,7 +187,7 @@ class TransactionRepository @Inject constructor(
                 endDate = endDate
             )
         }
-    )
+    ).filterNot { it.metadata.excludeFromReports }
 
     suspend fun findAllUnspecifiedAndTypeAndBetween(
         type: TransactionType,
@@ -201,7 +201,7 @@ class TransactionRepository @Inject constructor(
                 endDate = endDate
             )
         }
-    )
+    ).filterNot { it.metadata.excludeFromReports }
 
     suspend fun findAllUnspecifiedAndBetween(
         startDate: Instant,

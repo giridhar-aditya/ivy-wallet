@@ -26,8 +26,10 @@ object WalletValueFunctions {
         transaction: Transaction,
         arg: Argument
     ): BigDecimal = with(transaction) {
-        when (this) {
-            is Income -> exchangeInBaseCurrency(
+        when {
+            metadata.excludeFromReports -> BigDecimal.ZERO
+
+            this is Income -> exchangeInBaseCurrency(
                 transaction = this,
                 accounts = arg.accounts,
                 baseCurrency = arg.baseCurrency,
@@ -63,8 +65,10 @@ object WalletValueFunctions {
         transaction: Transaction,
         arg: Argument
     ): BigDecimal = with(transaction) {
-        when (this) {
-            is Expense -> exchangeInBaseCurrency(
+        when {
+            metadata.excludeFromReports -> BigDecimal.ZERO
+
+            this is Expense -> exchangeInBaseCurrency(
                 transaction = this,
                 accounts = arg.accounts,
                 baseCurrency = arg.baseCurrency,
@@ -110,8 +114,10 @@ object WalletValueFunctionsLegacy {
         transaction: com.ivy.base.legacy.Transaction,
         arg: Argument
     ): BigDecimal = with(transaction) {
-        when (type) {
-            TransactionType.INCOME -> LegacyExchangeTrns.exchangeInBaseCurrency(
+        when {
+            excludeFromReports -> BigDecimal.ZERO
+
+            type == TransactionType.INCOME -> LegacyExchangeTrns.exchangeInBaseCurrency(
                 transaction = this,
                 accounts = arg.accounts,
                 baseCurrency = arg.baseCurrency,
@@ -147,8 +153,10 @@ object WalletValueFunctionsLegacy {
         transaction: com.ivy.base.legacy.Transaction,
         arg: Argument
     ): BigDecimal = with(transaction) {
-        when (type) {
-            TransactionType.EXPENSE -> LegacyExchangeTrns.exchangeInBaseCurrency(
+        when {
+            excludeFromReports -> BigDecimal.ZERO
+
+            type == TransactionType.EXPENSE -> LegacyExchangeTrns.exchangeInBaseCurrency(
                 transaction = this,
                 accounts = arg.accounts,
                 baseCurrency = arg.baseCurrency,

@@ -1,6 +1,7 @@
 package com.ivy.data.db.entity
 
 import androidx.annotation.Keep
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.ivy.base.kotlinxserilzation.KSerializerInstant
@@ -40,6 +41,13 @@ data class PlannedPaymentRuleEntity(
     val title: String? = null,
     @SerialName("description")
     val description: String? = null,
+    // Monthly bills: logged automatically once the scheduled day of the month is reached
+    @ColumnInfo(defaultValue = "0")
+    @SerialName("isAutopay")
+    val isAutopay: Boolean = false,
+    // "YYYY-MM" of the month this obligation was last settled for
+    @SerialName("lastPaidMonth")
+    val lastPaidMonth: String? = null,
 
     @Deprecated("Obsolete field used for cloud sync. Can't be deleted because of backwards compatibility")
     @SerialName("isSynced")

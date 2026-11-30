@@ -58,6 +58,7 @@ import com.ivy.wallet.ui.theme.GradientGreen
 import com.ivy.wallet.ui.theme.GradientIvy
 import com.ivy.wallet.ui.theme.Green
 import com.ivy.wallet.ui.theme.Ivy
+import com.ivy.wallet.ui.theme.Purple
 import com.ivy.wallet.ui.theme.White
 import com.ivy.wallet.ui.theme.components.IvyCircleButton
 import com.ivy.wallet.ui.theme.components.IvyIcon
@@ -82,6 +83,7 @@ fun BoxWithConstraintsScope.BottomBar(
     onAddExpense: () -> Unit,
     onAddTransfer: () -> Unit,
     onAddPlannedPayment: () -> Unit,
+    onAddLoan: () -> Unit,
 
     showAddAccountModal: () -> Unit,
 ) {
@@ -126,24 +128,44 @@ fun BoxWithConstraintsScope.BottomBar(
             },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Tab(
-            icon = R.drawable.ic_home,
-            name = stringResource(R.string.home),
-            selected = tab == MainTab.HOME,
-            selectedColor = Ivy
+        // Two tabs on the left and one on the right keep the "+" button centered
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            selectTab(MainTab.HOME)
+            Tab(
+                icon = R.drawable.ic_home,
+                name = stringResource(R.string.home),
+                selected = tab == MainTab.HOME,
+                selectedColor = Ivy
+            ) {
+                selectTab(MainTab.HOME)
+            }
+
+            Tab(
+                icon = R.drawable.ic_accounts,
+                name = stringResource(R.string.accounts),
+                selected = tab == MainTab.ACCOUNTS,
+                selectedColor = Green
+            ) {
+                selectTab(MainTab.ACCOUNTS)
+            }
         }
 
         Spacer(Modifier.width(FAB_BUTTON_SIZE))
 
-        Tab(
-            icon = R.drawable.ic_accounts,
-            name = stringResource(R.string.accounts),
-            selected = tab == MainTab.ACCOUNTS,
-            selectedColor = Green
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            selectTab(MainTab.ACCOUNTS)
+            Tab(
+                icon = R.drawable.ic_custom_loan_s,
+                name = stringResource(R.string.lent_tab),
+                selected = tab == MainTab.LOANS,
+                selectedColor = Purple
+            ) {
+                selectTab(MainTab.LOANS)
+            }
         }
     }
 
@@ -174,7 +196,12 @@ fun BoxWithConstraintsScope.BottomBar(
         onAddIncome = onAddIncome,
         onAddExpense = onAddExpense,
         onAddTransfer = onAddTransfer,
-        onAddPlannedPayment = onAddPlannedPayment
+        onAddPlannedPayment = onAddPlannedPayment,
+        onAddLoan = {
+            // the Lent tab stays on the same screen, so the menu must be closed manually
+            expanded = false
+            onAddLoan()
+        }
     )
 
     var dragOffset by remember {
@@ -240,7 +267,7 @@ fun BoxWithConstraintsScope.BottomBar(
         backgroundPadding = 8.dp,
         icon = R.drawable.ic_add,
         backgroundGradient = when (tab) {
-            MainTab.HOME -> {
+            MainTab.HOME, MainTab.LOANS -> {
                 if (!expanded) GradientIvy else Gradient.solid(UI.colors.gray)
             }
 
@@ -252,10 +279,11 @@ fun BoxWithConstraintsScope.BottomBar(
         tint = when (tab) {
             MainTab.HOME -> White
             MainTab.ACCOUNTS -> White
+            MainTab.LOANS -> White
         }
     ) {
         when (tab) {
-            MainTab.HOME -> {
+            MainTab.HOME, MainTab.LOANS -> {
                 expanded = !expanded
             }
 
@@ -277,6 +305,7 @@ private fun TransactionButtons(
     onAddExpense: () -> Unit,
     onAddTransfer: () -> Unit,
     onAddPlannedPayment: () -> Unit,
+    onAddLoan: () -> Unit,
 ) {
     val ivyContext = ivyWalletCtx()
 
@@ -313,6 +342,31 @@ private fun TransactionButtons(
         ) {
             onAddPlannedPayment()
         }
+
+        // Add LENT / BORROWED ---------------------------------------------------------------------
+        IvyOutlinedButton(
+            modifier = Modifier
+                .layout { measurable, constraints ->
+                    val placealbe = measurable.measure(constraints)
+                    layout(placealbe.width, placealbe.height) {
+                        placealbe.place(
+                            x = ivyContext.screenWidth / 2 - placealbe.width / 2,
+                            // stacked right above the planned payment button
+                            y = buttonCenterY.roundToInt() - 48.dp.roundToPx() - placealbe.height -
+                                    FAB_BUTTON_SIZE.roundToPx() - placealbe.height - 12.dp.roundToPx()
+                        )
+                    }
+                }
+                .padding(horizontal = 8.dp)
+                .alpha(buttonsShownPercent)
+                .zIndex(200f),
+            iconStart = R.drawable.ic_custom_loan_s,
+            text = stringResource(R.string.lent_borrowed),
+            solidBackground = true
+        ) {
+            onAddLoan()
+        }
+        // Add LENT / BORROWED ---------------------------------------------------------------------
 
         // Add INCOME ------------------------------------------------------------------------------
         AddIncomeButton(

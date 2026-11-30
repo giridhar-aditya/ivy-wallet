@@ -39,6 +39,7 @@ fun TransactionEntity.toLegacyDomain(
     attachmentUrl = attachmentUrl,
     loanId = loanId,
     loanRecordId = loanRecordId,
+    excludeFromReports = excludeFromReports,
     id = id,
     tags = tags
 )

@@ -1,6 +1,19 @@
 package com.ivy.planned.edit
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import com.ivy.wallet.ui.theme.components.IvySwitch
+import com.ivy.design.l0_system.style
+import com.ivy.design.l0_system.UI
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -183,6 +196,15 @@ private fun BoxWithConstraintsScope.UI(
                 )
             }
         )
+
+        if (!state.oneTime) {
+            Spacer(Modifier.height(12.dp))
+
+            AutopayToggle(
+                isAutopay = state.isAutopay,
+                onChange = { onEvent(EditPlannedScreenEvent.OnAutopayChanged(it)) }
+            )
+        }
 
         Spacer(Modifier.height(12.dp))
 
@@ -422,6 +444,47 @@ private fun shouldFocusRecurring(
 private fun shouldFocusAmount(amount: Double) = amount == 0.0
 
 @ExperimentalFoundationApi
+@Composable
+private fun AutopayToggle(
+    isAutopay: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(UI.shapes.r4)
+            .border(2.dp, UI.colors.medium, UI.shapes.r4)
+            .clickable { onChange(!isAutopay) }
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.autopay),
+                style = UI.typo.b2.style(
+                    color = UI.colors.pureInverse,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Text(
+                text = stringResource(R.string.autopay_description),
+                style = UI.typo.c.style(
+                    color = UI.colors.gray,
+                    fontWeight = FontWeight.Normal
+                )
+            )
+        }
+
+        Spacer(Modifier.width(16.dp))
+
+        IvySwitch(
+            enabled = isAutopay,
+            onEnabledChange = onChange
+        )
+    }
+}
+
 @Preview
 @Composable
 private fun Preview() {

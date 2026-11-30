@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +39,7 @@ import com.ivy.base.legacy.Theme
 import com.ivy.data.model.LoanType
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
+import com.ivy.design.utils.thenIf
 import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.datamodel.Loan
 import com.ivy.legacy.humanReadableType
@@ -48,10 +52,13 @@ import com.ivy.loans.loan.data.DisplayLoan
 import com.ivy.navigation.LoanDetailsScreen
 import com.ivy.navigation.LoansScreen
 import com.ivy.navigation.navigation
+import com.ivy.navigation.screenScopedViewModel
 import com.ivy.ui.R
 import com.ivy.ui.rememberScrollPositionListState
 import com.ivy.wallet.ui.theme.Blue
 import com.ivy.wallet.ui.theme.Gray
+import com.ivy.wallet.ui.theme.GradientIvy
+import com.ivy.wallet.ui.theme.White
 import com.ivy.wallet.ui.theme.components.BalanceRow
 import com.ivy.wallet.ui.theme.components.CircleButtonFilled
 import com.ivy.wallet.ui.theme.components.ItemIconSDefaultIcon
@@ -77,10 +84,36 @@ fun BoxWithConstraintsScope.LoansScreen(screen: LoansScreen) {
     )
 }
 
+/** The "Lent" bottom navigation tab: same content as [LoansScreen] without its own bottom bar. */
+@Composable
+fun BoxWithConstraintsScope.LoansTab() {
+    val viewModel: LoanViewModel = screenScopedViewModel()
+    val state = viewModel.uiState()
+    val ivyContext = ivyWalletCtx()
+
+    // Wait for the accounts so the modal opens with the default account preselected
+    LaunchedEffect(ivyContext.addLoanRequested, state.accounts) {
+        if (ivyContext.addLoanRequested && state.accounts.isNotEmpty()) {
+            ivyContext.addLoanRequested = false
+            viewModel.onEvent(LoanScreenEvent.OnAddLoan)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { ivyContext.addLoanRequested = false }
+    }
+
+    UI(
+        state = state,
+        onEventHandler = viewModel::onEvent,
+        embedded = true
+    )
+}
+
 @Composable
 private fun BoxWithConstraintsScope.UI(
     state: LoanScreenState,
-    onEventHandler: (LoanScreenEvent) -> Unit = {}
+    onEventHandler: (LoanScreenEvent) -> Unit = {},
+    embedded: Boolean = false
 ) {
     val nav = navigation()
     Column(
@@ -101,6 +134,8 @@ private fun BoxWithConstraintsScope.UI(
         Spacer(Modifier.height(32.dp))
 
         Toolbar(
+            title = stringResource(if (embedded) R.string.lent_borrowed else R.string.loans),
+            showDismiss = !embedded,
             onDismiss = { nav.back() },
             setReorderModalVisible = { onEventHandler.invoke(LoanScreenEvent.OnReOrderModalShow(show = it)) },
             state.totalOweAmount,
@@ -108,6 +143,15 @@ private fun BoxWithConstraintsScope.UI(
         )
 
         Spacer(Modifier.height(8.dp))
+
+        if (embedded) {
+            LoanTabSwitcher(
+                selectedTab = state.selectedTab,
+                onTabSelected = { onEventHandler.invoke(LoanScreenEvent.OnTabChanged(it)) }
+            )
+
+            Spacer(Modifier.height(8.dp))
+        }
 
         val scrollState = rememberScrollPositionListState(
             key = "loans_lazy_column",
@@ -157,13 +201,15 @@ private fun BoxWithConstraintsScope.UI(
         Spacer(Modifier.height(150.dp)) // scroll hack
     }
 
-    LoanBottomBar(
-        tab = state.selectedTab,
-        selectTab = { onEventHandler.invoke(LoanScreenEvent.OnTabChanged(it)) },
-        onAdd = {
-            onEventHandler.invoke(LoanScreenEvent.OnAddLoan)
-        }
-    )
+    if (!embedded) {
+        LoanBottomBar(
+            tab = state.selectedTab,
+            selectTab = { onEventHandler.invoke(LoanScreenEvent.OnTabChanged(it)) },
+            onAdd = {
+                onEventHandler.invoke(LoanScreenEvent.OnAddLoan)
+            }
+        )
+    }
 
     ReorderModalSingleType(
         visible = state.reorderModalVisible,
@@ -215,6 +261,8 @@ private fun BoxWithConstraintsScope.UI(
 
 @Composable
 private fun Toolbar(
+    title: String,
+    showDismiss: Boolean,
     onDismiss: () -> Unit,
     setReorderModalVisible: (Boolean) -> Unit,
     totalOweAmount: String,
@@ -230,7 +278,7 @@ private fun Toolbar(
                 .padding(start = 24.dp, end = 16.dp)
         ) {
             Text(
-                text = stringResource(R.string.loans),
+                text = title,
                 style = UI.typo.h2.style(
                     color = UI.colors.pureInverse,
                     fontWeight = FontWeight.ExtraBold
@@ -254,13 +302,15 @@ private fun Toolbar(
             }
         }
 
-        CircleButtonFilled(
-            modifier = Modifier,
-            icon = R.drawable.ic_dismiss,
-            onClick = onDismiss
-        )
+        if (showDismiss) {
+            CircleButtonFilled(
+                modifier = Modifier,
+                icon = R.drawable.ic_dismiss,
+                onClick = onDismiss
+            )
 
-        Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(8.dp))
+        }
 
         ReorderButton {
             setReorderModalVisible(true)
@@ -268,6 +318,63 @@ private fun Toolbar(
 
         Spacer(Modifier.width(24.dp))
     }
+}
+
+@Composable
+private fun LoanTabSwitcher(
+    selectedTab: LoanTab,
+    onTabSelected: (LoanTab) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 24.dp)
+            .fillMaxWidth()
+            .background(UI.colors.medium, UI.shapes.r2),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Spacer(Modifier.width(8.dp))
+
+        LoanTabButton(
+            label = "Pending",
+            selected = selectedTab == LoanTab.PENDING
+        ) { onTabSelected(LoanTab.PENDING) }
+
+        Spacer(Modifier.width(8.dp))
+
+        LoanTabButton(
+            label = "Completed",
+            selected = selectedTab == LoanTab.COMPLETED
+        ) { onTabSelected(LoanTab.COMPLETED) }
+
+        Spacer(Modifier.width(8.dp))
+    }
+}
+
+@Composable
+private fun RowScope.LoanTabButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val rFull = UI.shapes.rFull
+    Text(
+        modifier = Modifier
+            .weight(1f)
+            .clip(rFull)
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp)
+            .thenIf(selected) {
+                background(GradientIvy.asHorizontalBrush(), rFull)
+            }
+            .padding(vertical = 8.dp)
+            .testTag(label.lowercase()),
+        text = label,
+        style = UI.typo.b2.style(
+            color = if (selected) White else Gray,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center
+        )
+    )
 }
 
 @Composable

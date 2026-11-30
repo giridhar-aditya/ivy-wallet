@@ -19,6 +19,7 @@ sealed interface EditPlannedScreenEvent {
         val intervalType: IntervalType?
     ) : EditPlannedScreenEvent
 
+    data class OnAutopayChanged(val isAutopay: Boolean) : EditPlannedScreenEvent
     data class OnAmountChanged(val newAmount: Double) : EditPlannedScreenEvent
     data class OnTitleChanged(val newTitle: String?) : EditPlannedScreenEvent
     data class OnDescriptionChanged(val newDescription: String?) : EditPlannedScreenEvent

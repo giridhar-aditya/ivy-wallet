@@ -53,44 +53,7 @@ fun Double.format(currencyCode: String): String {
 }
 
 fun Double.format(currency: IvyCurrency?): String {
-    return if (currency?.isCrypto == true) {
-        val result = this.formatCrypto()
-        return when {
-            result.lastOrNull() == localDecimalSeparator().firstOrNull() -> {
-                val newResult = result.dropLast(1)
-                if (newResult.isEmpty()) "0" else newResult
-            }
-
-            result.isEmpty() -> {
-                "0"
-            }
-
-            else -> result
-        }
-    } else {
-        formatFIAT()
-    }
-}
-
-fun Double.formatCrypto(): String {
-    val pattern = "###,###,##0.${"0".repeat(9)}"
-    val format = DecimalFormat(pattern)
-    val numberStringWithZeros = format.format(this)
-
-    var lastTrailingZeroIndex: Int? = null
-    for (i in numberStringWithZeros.lastIndex.downTo(0)) {
-        if (numberStringWithZeros[i] == '0') {
-            lastTrailingZeroIndex = i
-        } else {
-            break
-        }
-    }
-
-    return if (lastTrailingZeroIndex != null) {
-        numberStringWithZeros.substring(0, lastTrailingZeroIndex)
-    } else {
-        numberStringWithZeros
-    }
+    return formatFIAT()
 }
 
 private fun Double.formatFIAT(): String = DecimalFormat("#,##0.00").format(this)
@@ -121,7 +84,6 @@ private fun formatShortenedNumber(
 }
 
 fun hasSignificantDecimalPart(number: Double): Boolean {
-    // TODO: Review, might cause trouble when integrating crypto
     val intPart = number.toInt()
     return abs(number - intPart) >= 0.009
 }
@@ -135,18 +97,7 @@ fun formatInt(number: Int): String {
 }
 
 fun decimalPartFormatted(currency: String, value: Double): String {
-    return if (IvyCurrency.fromCode(currency)?.isCrypto == true) {
-        val decimalPartFormatted = value.formatCrypto()
-            .split(localDecimalSeparator())
-            .getOrNull(1) ?: "null"
-        if (decimalPartFormatted.isNotBlank()) {
-            "${localDecimalSeparator()}$decimalPartFormatted"
-        } else {
-            ""
-        }
-    } else {
-        "${localDecimalSeparator()}${decimalPartFormattedFIAT(value)}"
-    }
+    return "${localDecimalSeparator()}${decimalPartFormattedFIAT(value)}"
 }
 
 private fun decimalPartFormattedFIAT(value: Double): String {
@@ -179,8 +130,7 @@ fun formatInputAmount(
 
     val amountDouble = newlyEnteredNumberString.amountToDoubleOrNull()
 
-    val decimalCountOkay = IvyCurrency.fromCode(currency)?.isCrypto == true ||
-            decimalCount <= decimalCountMax
+    val decimalCountOkay = decimalCount <= decimalCountMax
     if (amountDouble != null && decimalCountOkay) {
         val intPart = truncate(amountDouble).toInt()
         val decimalPartFormatted = if (decimalPartString != null) {

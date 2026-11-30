@@ -3,6 +3,7 @@ package com.ivy.home
 import com.ivy.base.legacy.Transaction
 import com.ivy.home.customerjourney.CustomerJourneyCardModel
 import com.ivy.legacy.data.model.TimePeriod
+import java.util.UUID
 
 sealed interface HomeEvent {
     data class SetUpcomingExpanded(val expanded: Boolean) : HomeEvent
@@ -26,6 +27,9 @@ sealed interface HomeEvent {
     data class SkipAllPlanned(val transactions: List<Transaction>) : HomeEvent
 
     data class DismissCustomerJourneyCard(val card: CustomerJourneyCardModel) : HomeEvent
+
+    data class PayMonthlyBill(val ruleId: UUID) : HomeEvent
+    data class SetMonthlyBillsExpanded(val expanded: Boolean) : HomeEvent
 
     data object SelectNextMonth : HomeEvent
     data object SelectPreviousMonth : HomeEvent

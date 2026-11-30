@@ -60,7 +60,6 @@ import com.ivy.wallet.ui.theme.Gray
 import com.ivy.wallet.ui.theme.Ivy
 import com.ivy.wallet.ui.theme.White
 import com.ivy.wallet.ui.theme.components.ItemIconSDefaultIcon
-import com.ivy.wallet.ui.theme.components.IvyCheckboxWithText
 import com.ivy.wallet.ui.theme.components.IvyIcon
 import com.ivy.wallet.ui.theme.findContrastTextColor
 import com.ivy.wallet.ui.theme.modal.edit.AccountModal
@@ -80,7 +79,7 @@ data class LoanModalData(
     val selectedAccount: Account? = null,
     val autoFocusKeyboard: Boolean = true,
     val autoOpenAmountModal: Boolean = false,
-    val createLoanTransaction: Boolean = false,
+    val createLoanTransaction: Boolean = true,
     val id: UUID = UUID.randomUUID()
 )
 
@@ -109,7 +108,7 @@ fun BoxWithConstraintsScope.LoanModal(
         dateTime.toLocalDateTime()
     }
     var type by remember(modal) {
-        mutableStateOf(modal?.loan?.type ?: LoanType.BORROW)
+        mutableStateOf(modal?.loan?.type ?: LoanType.LEND)
     }
     var amount by remember(modal) {
         mutableStateOf(modal?.loan?.amount ?: 0.0)
@@ -132,7 +131,7 @@ fun BoxWithConstraintsScope.LoanModal(
     }
 
     var createLoanTrans by remember(modal) {
-        mutableStateOf(modal?.createLoanTransaction ?: false)
+        mutableStateOf(modal?.createLoanTransaction ?: true)
     }
 
     var accountChangeModal by remember { mutableStateOf(false) }
@@ -197,7 +196,7 @@ fun BoxWithConstraintsScope.LoanModal(
         Spacer(Modifier.height(24.dp))
 
         IconNameRow(
-            hint = stringResource(R.string.loan_name),
+            hint = stringResource(R.string.person_name),
             defaultIcon = R.drawable.ic_custom_loan_m,
             color = color,
             icon = icon,
@@ -247,7 +246,7 @@ fun BoxWithConstraintsScope.LoanModal(
         Spacer(modifier = Modifier.height(24.dp))
 
         ModalNameInput(
-            hint = stringResource(R.string.description_text_field_hint),
+            hint = stringResource(R.string.loan_description_note),
             autoFocusKeyboard = false,
             textFieldValue = noteTextFieldValue,
             setTextFieldValue = {
@@ -284,18 +283,6 @@ fun BoxWithConstraintsScope.LoanModal(
             },
             childrenTestTag = "amount_modal_account"
         )
-
-        Spacer(Modifier.height(16.dp))
-
-        IvyCheckboxWithText(
-            modifier = Modifier
-                .padding(start = 16.dp)
-                .align(Alignment.Start),
-            text = stringResource(R.string.create_main_transaction),
-            checked = createLoanTrans
-        ) {
-            createLoanTrans = it
-        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -554,19 +541,19 @@ private fun ColumnScope.LoanTypePicker(
         Spacer(Modifier.width(8.dp))
 
         SelectorButton(
-            selected = type == LoanType.BORROW,
-            label = stringResource(R.string.borrow_money)
+            selected = type == LoanType.LEND,
+            label = stringResource(R.string.money_lent)
         ) {
-            onTypeSelected(LoanType.BORROW)
+            onTypeSelected(LoanType.LEND)
         }
 
         Spacer(Modifier.width(8.dp))
 
         SelectorButton(
-            selected = type == LoanType.LEND,
-            label = stringResource(R.string.lend_money)
+            selected = type == LoanType.BORROW,
+            label = stringResource(R.string.money_borrowed)
         ) {
-            onTypeSelected(LoanType.LEND)
+            onTypeSelected(LoanType.BORROW)
         }
 
         Spacer(Modifier.width(8.dp))

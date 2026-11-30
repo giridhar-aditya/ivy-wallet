@@ -282,13 +282,12 @@ private fun CurrencyList(
                 it.name.toLowerCaseLocal().startsWith(searchQueryLowercase)
         }
         .sortedBy { it.code }
-        .sortedBy { it.isCrypto }
 
     val currenciesWithLetters = mutableListOf<Any>()
 
     var lastFirstLetter: String? = null
     for (currency in currencies) {
-        val firstLetter = if (currency.isCrypto) stringResource(R.string.crypto) else currency.code.first().toString()
+        val firstLetter = currency.code.first().toString()
         if (firstLetter != lastFirstLetter) {
             currenciesWithLetters.add(
                 LetterDivider(

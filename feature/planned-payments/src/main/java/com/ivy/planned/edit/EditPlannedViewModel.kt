@@ -64,6 +64,7 @@ class EditPlannedViewModel @Inject constructor(
     private var intervalN by mutableStateOf<Int?>(null)
     private var intervalType by mutableStateOf<IntervalType?>(null)
     private var oneTime by mutableStateOf(false)
+    private var isAutopay by mutableStateOf(false)
     private var initialTitle by mutableStateOf<String?>(null)
     private var description by mutableStateOf<String?>(null)
     private var account by mutableStateOf<Account?>(null)
@@ -95,6 +96,7 @@ class EditPlannedViewModel @Inject constructor(
             startDate = getStartDate(),
             intervalN = getIntervalN(),
             oneTime = getOneTime(),
+            isAutopay = isAutopay,
             account = getAccount(),
             category = getCategory(),
             amount = getAmount(),
@@ -231,6 +233,7 @@ class EditPlannedViewModel @Inject constructor(
             is EditPlannedScreenEvent.OnCreateCategory -> createCategory(event.data)
             is EditPlannedScreenEvent.OnAccountChanged -> updateAccount(event.newAccount)
             is EditPlannedScreenEvent.OnAmountChanged -> updateAmount(event.newAmount)
+            is EditPlannedScreenEvent.OnAutopayChanged -> updateAutopay(event.isAutopay)
             is EditPlannedScreenEvent.OnTitleChanged -> updateTitle(event.newTitle)
             is EditPlannedScreenEvent.OnRuleChanged ->
                 updateRule(event.startDate, event.oneTime, event.intervalN, event.intervalType)
@@ -304,6 +307,7 @@ class EditPlannedViewModel @Inject constructor(
         startDate = with(timeConverter) { rule.startDate?.toLocalDateTime() }
         intervalN = rule.intervalN
         oneTime = rule.oneTime
+        isAutopay = rule.isAutopay
         intervalType = rule.intervalType
         initialTitle = rule.title
         description = rule.description
@@ -339,6 +343,13 @@ class EditPlannedViewModel @Inject constructor(
         this@EditPlannedViewModel.intervalN = intervalN
         this@EditPlannedViewModel.intervalType = intervalType
         this@EditPlannedViewModel.oneTime = oneTime
+
+        saveIfEditMode()
+    }
+
+    private fun updateAutopay(newValue: Boolean) {
+        loadedRule = loadedRule().copy(isAutopay = newValue)
+        this.isAutopay = newValue
 
         saveIfEditMode()
     }

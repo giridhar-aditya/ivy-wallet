@@ -41,7 +41,7 @@ object AccountValueFunctions {
         transaction: Transaction,
         accountId: UUID
     ): BigDecimal = with(transaction) {
-        if (this.getAccountId() == accountId && this is Income) {
+        if (this.getAccountId() == accountId && this is Income && !metadata.excludeFromReports) {
             getValue()
         } else {
             BigDecimal.ZERO
@@ -63,7 +63,7 @@ object AccountValueFunctions {
         transaction: Transaction,
         accountId: UUID
     ): BigDecimal = with(transaction) {
-        if (this.getAccountId() == accountId && this is Expense) {
+        if (this.getAccountId() == accountId && this is Expense && !metadata.excludeFromReports) {
             getValue()
         } else {
             BigDecimal.ZERO

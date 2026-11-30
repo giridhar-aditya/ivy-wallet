@@ -95,6 +95,9 @@ class IvyWalletCtx @Inject constructor() : IvyContext() {
         mainTab = tab
     }
 
+    /** Set by the "+" menu to open the Lent / Borrowed modal once the Lent tab is shown. */
+    var addLoanRequested by mutableStateOf(false)
+
     @Deprecated("Legacy code. Don't use it, please.")
     var moreMenuExpanded = false
         private set

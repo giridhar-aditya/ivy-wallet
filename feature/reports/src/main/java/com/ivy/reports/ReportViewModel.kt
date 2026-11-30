@@ -414,6 +414,7 @@ class ReportViewModel @Inject constructor(
         }
 
         return transactions
+            .filter { !it.metadata.excludeFromReports }
             .filter { !excludeableByTagTransactionsIds.contains(it.id) }
             .filter {
                 with(transactionMapper) {

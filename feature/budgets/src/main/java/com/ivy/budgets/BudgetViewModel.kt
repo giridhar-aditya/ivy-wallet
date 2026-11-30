@@ -236,6 +236,7 @@ class BudgetViewModel @Inject constructor(
         return transactions
             .filter { accountsFilter.isEmpty() || accountsFilter.contains(it.getAccountId()) }
             .filter { categoryFilter.isEmpty() || categoryFilter.contains(it.category?.value) }
+            .filterNot { it.metadata.excludeFromReports }
             .sumOfSuspend {
                 when (it) {
                     is Income -> {

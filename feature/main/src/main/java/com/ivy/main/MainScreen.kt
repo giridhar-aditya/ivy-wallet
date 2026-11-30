@@ -18,6 +18,7 @@ import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.data.model.MainTab
 import com.ivy.legacy.ivyWalletCtx
 import com.ivy.legacy.utils.onScreenStart
+import com.ivy.loans.loan.LoansTab
 import com.ivy.navigation.EditPlannedScreen
 import com.ivy.navigation.EditTransactionScreen
 import com.ivy.navigation.MainScreen
@@ -44,7 +45,11 @@ fun BoxWithConstraintsScope.MainScreen(screen: MainScreen) {
         tab = ivyContext.mainTab,
         baseCurrency = currency,
         selectTab = viewModel::selectTab,
-        onCreateAccount = viewModel::createAccount
+        onCreateAccount = viewModel::createAccount,
+        onAddLoan = {
+            ivyContext.addLoanRequested = true
+            viewModel.selectTab(MainTab.LOANS)
+        }
     )
 }
 
@@ -59,10 +64,12 @@ private fun BoxWithConstraintsScope.UI(
 
     selectTab: (MainTab) -> Unit,
     onCreateAccount: (CreateAccountData) -> Unit,
+    onAddLoan: () -> Unit,
 ) {
     when (tab) {
         MainTab.HOME -> HomeTab()
         MainTab.ACCOUNTS -> AccountsTab()
+        MainTab.LOANS -> LoansTab()
     }
 
     var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
@@ -96,6 +103,8 @@ private fun BoxWithConstraintsScope.UI(
                 )
             )
         },
+        onAddLoan = onAddLoan,
+
         onAddPlannedPayment = {
             nav.navigateTo(
                 EditPlannedScreen(
@@ -135,7 +144,8 @@ private fun PreviewMainScreen() {
             tab = MainTab.HOME,
             baseCurrency = "BGN",
             selectTab = {},
-            onCreateAccount = { }
+            onCreateAccount = { },
+            onAddLoan = { }
         )
     }
 }

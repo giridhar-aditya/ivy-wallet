@@ -1,6 +1,7 @@
 package com.ivy.data.db.entity
 
 import androidx.annotation.Keep
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.ivy.base.kotlinxserilzation.KSerializerInstant
@@ -63,6 +64,10 @@ data class TransactionEntity(
     @Deprecated("Obsolete field used for cloud sync. Can't be deleted because of backwards compatibility")
     @SerialName("isDeleted")
     val isDeleted: Boolean = false,
+    // Linked loan transactions affect the account balance but are hidden from income/expense reports
+    @ColumnInfo(defaultValue = "0")
+    @SerialName("excludeFromReports")
+    val excludeFromReports: Boolean = false,
 
     @PrimaryKey
     @SerialName("id")

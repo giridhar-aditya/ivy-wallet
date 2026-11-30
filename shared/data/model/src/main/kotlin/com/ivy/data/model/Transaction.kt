@@ -71,6 +71,8 @@ data class TransactionMetadata(
     val loanId: UUID? = null,
     // This refers to the loan record id that is linked with a transaction
     val loanRecordId: UUID?,
+    // Still affects the account balance but is ignored by income/expense reports
+    val excludeFromReports: Boolean = false,
 )
 
 fun Transaction.getFromValue(): PositiveValue = when (this) {

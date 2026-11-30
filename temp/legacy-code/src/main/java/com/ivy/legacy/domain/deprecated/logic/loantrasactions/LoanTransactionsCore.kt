@@ -116,7 +116,9 @@ class LoanTransactionsCore @Inject constructor(
         time: Instant? = null,
         isLoanRecord: Boolean = false,
         transaction: Transaction? = null,
-        loanRecordType: LoanRecordType
+        loanRecordType: LoanRecordType,
+        personName: String? = null,
+        description: String? = null
     ) {
         if (isLoanRecord && loanRecordId == null) {
             return
@@ -134,7 +136,9 @@ class LoanTransactionsCore @Inject constructor(
                 time = time ?: transaction.dateTime ?: timeProvider.utcNow(),
                 isLoanRecord = isLoanRecord,
                 transaction = transaction,
-                loanRecordType = loanRecordType
+                loanRecordType = loanRecordType,
+                personName = personName,
+                description = description
             )
         } else if (createTransaction && transaction == null) {
             createMainTransaction(
@@ -148,7 +152,9 @@ class LoanTransactionsCore @Inject constructor(
                 time = time ?: timeProvider.utcNow(),
                 isLoanRecord = isLoanRecord,
                 transaction = transaction,
-                loanRecordType = loanRecordType
+                loanRecordType = loanRecordType,
+                personName = personName,
+                description = description
             )
         } else {
             deleteTransaction(transaction = transaction)
@@ -166,7 +172,9 @@ class LoanTransactionsCore @Inject constructor(
         time: Instant = timeProvider.utcNow(),
         isLoanRecord: Boolean = false,
         transaction: Transaction? = null,
-        loanRecordType: LoanRecordType
+        loanRecordType: LoanRecordType,
+        personName: String? = null,
+        description: String? = null
     ) {
         if (selectedAccountId == null) {
             return
@@ -177,6 +185,16 @@ class LoanTransactionsCore @Inject constructor(
         } else if (loanType == LoanType.BORROW) TransactionType.INCOME else TransactionType.EXPENSE
 
         val transCategoryId: UUID? = getCategoryId(existingCategoryId = categoryId)
+        val trnTitle = if (personName != null) {
+            LoanTransactionTitles.title(
+                loanType = loanType,
+                isRepayment = isLoanRecord && loanRecordType != LoanRecordType.INCREASE,
+                personName = personName,
+                description = description
+            )
+        } else {
+            title
+        }
 
         val modifiedTransaction: Transaction = transaction?.copy(
             loanId = loanId,
@@ -184,9 +202,10 @@ class LoanTransactionsCore @Inject constructor(
             amount = amount.toBigDecimal(),
             type = transType,
             accountId = selectedAccountId,
-            title = title,
+            title = trnTitle,
             categoryId = transCategoryId,
-            dateTime = time
+            dateTime = time,
+            excludeFromReports = true
         )
             ?: Transaction(
                 accountId = selectedAccountId,
@@ -194,9 +213,10 @@ class LoanTransactionsCore @Inject constructor(
                 amount = amount.toBigDecimal(),
                 dateTime = time,
                 categoryId = transCategoryId,
-                title = title,
+                title = trnTitle,
                 loanId = loanId,
-                loanRecordId = if (isLoanRecord) loanRecordId else null
+                loanRecordId = if (isLoanRecord) loanRecordId else null,
+                excludeFromReports = true
             )
 
         ioThread {

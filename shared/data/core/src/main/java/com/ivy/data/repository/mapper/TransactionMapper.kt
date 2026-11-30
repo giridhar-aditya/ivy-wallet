@@ -37,7 +37,8 @@ class TransactionMapper @Inject constructor(
             recurringRuleId = recurringRuleId,
             paidForDateTime = paidForDateTime,
             loanId = loanId,
-            loanRecordId = loanRecordId
+            loanRecordId = loanRecordId,
+            excludeFromReports = excludeFromReports
         )
 
         val settled = dateTime != null
@@ -161,6 +162,7 @@ class TransactionMapper @Inject constructor(
             attachmentUrl = null,
             loanId = metadata.loanId,
             loanRecordId = metadata.loanRecordId,
+            excludeFromReports = metadata.excludeFromReports,
             isSynced = true,
             isDeleted = false,
             id = id.value

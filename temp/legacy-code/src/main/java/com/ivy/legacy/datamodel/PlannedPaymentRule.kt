@@ -22,6 +22,10 @@ data class PlannedPaymentRule(
     val title: String? = null,
     val description: String? = null,
 
+    val isAutopay: Boolean = false,
+    /** "YYYY-MM" of the month this obligation was last settled for */
+    val lastPaidMonth: String? = null,
+
     val isSynced: Boolean = false,
     val isDeleted: Boolean = false,
 
@@ -38,6 +42,8 @@ data class PlannedPaymentRule(
         categoryId = categoryId,
         title = title,
         description = description,
+        isAutopay = isAutopay,
+        lastPaidMonth = lastPaidMonth,
         isSynced = isSynced,
         isDeleted = isDeleted,
         id = id

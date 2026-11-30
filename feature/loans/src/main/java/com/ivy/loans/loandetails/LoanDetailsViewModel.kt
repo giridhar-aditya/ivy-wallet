@@ -370,6 +370,7 @@ class LoanDetailsViewModel @Inject constructor(
                 createLoanTransaction = createLoanTransaction,
                 transaction = associatedTransaction
             )
+            loanTransactionsLogic.LoanRecord.refreshAssociatedLoanRecordTransactions(loan)
 
             loanCreator.edit(loan) {
                 load(loanId = it.id)

@@ -9,6 +9,7 @@ import com.ivy.frp.test.TestIdlingResource
 import com.ivy.legacy.domain.deprecated.logic.csv.CSVImporter
 import com.ivy.legacy.domain.deprecated.logic.csv.model.ImportType
 import com.ivy.data.backup.BackupDataUseCase
+import com.ivy.data.backup.WrongBackupPasswordException
 import com.ivy.legacy.utils.asLiveData
 import com.ivy.base.legacy.getFileName
 import com.ivy.navigation.ImportScreen
@@ -47,6 +48,11 @@ class ImportViewModel @Inject constructor(
     private val _importResult = MutableLiveData<ImportResult>()
     val importResult = _importResult.asLiveData()
 
+    /** null = hidden, false = ask for the backup password, true = ask again after a wrong password */
+    private val _passwordPrompt = MutableLiveData<Boolean?>()
+    val passwordPrompt = _passwordPrompt.asLiveData()
+    private var pendingBackupUri: Uri? = null
+
     fun start(screen: ImportScreen) {
         nav.onBackPressed[screen] = {
             when (importStep.value) {
@@ -77,27 +83,69 @@ class ImportViewModel @Inject constructor(
 
         ivyContext.openFile { fileUri ->
             viewModelScope.launch {
-                TestIdlingResource.increment()
-
-                _importStep.value = ImportStep.LOADING
-
-                _importResult.value = if (hasCSVExtension(context, fileUri)) {
-                    restoreCSVFile(fileUri = fileUri, importType = importType)
-                } else {
-                    backupDataUseCase.importBackupFile(
-                        backupFileUri = fileUri
-                    ) { progressPercent ->
-                        com.ivy.legacy.utils.uiThread {
-                            _importProgressPercent.value =
-                                (progressPercent * 100).roundToInt()
-                        }
-                    }
+                if (!hasCSVExtension(context, fileUri) && backupDataUseCase.isBackupEncrypted(fileUri)) {
+                    // wait for the user's password before importing
+                    pendingBackupUri = fileUri
+                    _passwordPrompt.value = false
+                    return@launch
                 }
 
-                _importStep.value = ImportStep.RESULT
-
-                TestIdlingResource.decrement()
+                runImport(context, importType, fileUri, password = null)
             }
+        }
+    }
+
+    @ExperimentalStdlibApi
+    fun submitBackupPassword(context: Context, password: String) {
+        val importType = importType.value ?: return
+        val fileUri = pendingBackupUri ?: return
+
+        viewModelScope.launch {
+            runImport(context, importType, fileUri, password)
+        }
+    }
+
+    fun dismissBackupPassword() {
+        pendingBackupUri = null
+        _passwordPrompt.value = null
+    }
+
+    @ExperimentalStdlibApi
+    private suspend fun runImport(
+        context: Context,
+        importType: ImportType,
+        fileUri: Uri,
+        password: String?
+    ) {
+        TestIdlingResource.increment()
+
+        val previousStep = _importStep.value
+        _importStep.value = ImportStep.LOADING
+
+        try {
+            _importResult.value = if (hasCSVExtension(context, fileUri)) {
+                restoreCSVFile(fileUri = fileUri, importType = importType)
+            } else {
+                backupDataUseCase.importBackupFile(
+                    backupFileUri = fileUri,
+                    password = password
+                ) { progressPercent ->
+                    com.ivy.legacy.utils.uiThread {
+                        _importProgressPercent.value =
+                            (progressPercent * 100).roundToInt()
+                    }
+                }
+            }
+
+            pendingBackupUri = null
+            _passwordPrompt.value = null
+            _importStep.value = ImportStep.RESULT
+        } catch (e: WrongBackupPasswordException) {
+            // stay on the same step and let the user retry
+            _importStep.value = previousStep ?: ImportStep.INSTRUCTIONS
+            _passwordPrompt.value = true
+        } finally {
+            TestIdlingResource.decrement()
         }
     }
 

@@ -31,8 +31,27 @@ class LTLoanRecordMapper @Inject constructor(
                 time = loanRecord.dateTime,
                 isLoanRecord = true,
                 transaction = transaction,
-                loanRecordType = loanRecord.loanRecordType
+                loanRecordType = loanRecord.loanRecordType,
+                personName = loan.name,
+                description = loanRecord.note
             )
+        }
+    }
+
+    /** Keeps the titles/types of repayment transactions in sync after the parent loan was edited. */
+    suspend fun refreshAssociatedLoanRecordTransactions(loan: Loan) {
+        computationThread {
+            ltCore.fetchAllLoanRecords(loan.id)
+                .map { it.toLegacyDomain() }
+                .forEach { record ->
+                    if (ltCore.fetchLoanRecordTransaction(record.id) != null) {
+                        editAssociatedLoanRecordTransaction(
+                            loan = loan,
+                            loanRecord = record,
+                            createLoanRecordTransaction = true
+                        )
+                    }
+                }
         }
     }
 
@@ -52,7 +71,9 @@ class LTLoanRecordMapper @Inject constructor(
                 loanId = loan.id,
                 selectedAccountId = data.account?.id,
                 isLoanRecord = true,
-                loanRecordType = data.loanRecordType
+                loanRecordType = data.loanRecordType,
+                personName = loan.name,
+                description = data.note
             )
         }
     }
@@ -87,7 +108,6 @@ class LTLoanRecordMapper @Inject constructor(
 
             val modifiedLoanRecord = loanRecord.copy(
                 amount = transaction.amount.toDouble(),
-                note = transaction.title,
                 dateTime = transaction.dateTime ?: loanRecord.dateTime,
                 accountId = transaction.accountId,
                 convertedAmount = convertedAmount

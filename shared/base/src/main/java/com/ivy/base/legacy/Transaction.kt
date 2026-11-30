@@ -43,6 +43,8 @@ data class Transaction(
     // This refers to the loan record id that is linked with a transaction
     val loanRecordId: UUID? = null,
 
+    val excludeFromReports: Boolean = false,
+
     val isSynced: Boolean = false,
     val isDeleted: Boolean = false,
 

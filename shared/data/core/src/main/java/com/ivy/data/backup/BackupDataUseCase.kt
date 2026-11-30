@@ -74,11 +74,17 @@ class BackupDataUseCase @Inject constructor(
     private val tagsWriter: WriteTagDao,
     private val tagAssociationWriter: WriteTagAssociationDao
 ) {
+    /** @param password if not blank the backup payload is encrypted with AES-256-GCM */
     suspend fun exportToFile(
-        zipFileUri: Uri
+        zipFileUri: Uri,
+        password: String? = null
     ) {
         val jsonString = generateJsonBackup()
-        val file = createJsonDataFile(jsonString)
+        val file = if (password.isNullOrEmpty()) {
+            createJsonDataFile(jsonString)
+        } else {
+            createEncryptedDataFile(jsonString, password)
+        }
         zip(context = context, zipFileUri, listOf(file))
         clearCacheDir()
     }
@@ -92,6 +98,25 @@ class BackupDataUseCase @Inject constructor(
         FileOutputStream(file).use { it.write(jsonString.toByteArray(Charsets.UTF_16)) }
 
         return file
+    }
+
+    private fun createEncryptedDataFile(jsonString: String, password: String): File {
+        val encrypted = BackupCrypto.encrypt(jsonString.toByteArray(Charsets.UTF_16), password)
+        val file = File.createTempFile("data", ENCRYPTED_SUFFIX, context.cacheDir)
+        FileOutputStream(file).use { it.write(encrypted) }
+        return file
+    }
+
+    /** True if the backup zip contains a password-encrypted payload. */
+    suspend fun isBackupEncrypted(backupFileUri: Uri): Boolean = withContext(dispatchersProvider.io) {
+        try {
+            val payload = unzipBackupPayload(backupFileUri)
+            BackupCrypto.isEncrypted(payload.readBytes())
+        } catch (e: Exception) {
+            false
+        } finally {
+            clearCacheDir()
+        }
     }
 
     suspend fun generateJsonBackup(): String {
@@ -144,18 +169,25 @@ class BackupDataUseCase @Inject constructor(
         return hashmap
     }
 
+    /** @throws WrongBackupPasswordException for an encrypted backup with a missing or wrong password */
     suspend fun importBackupFile(
         backupFileUri: Uri,
+        password: String? = null,
         onProgress: suspend (progressPercent: Double) -> Unit
     ): ImportResult = withContext(dispatchersProvider.io) {
         return@withContext try {
             val jsonString = try {
-                extractAndReadBackupZip(backupFileUri, onProgress)
+                extractAndReadBackupZip(backupFileUri, password, onProgress)
+            } catch (e: WrongBackupPasswordException) {
+                throw e
             } catch (e: Exception) {
                 fileSystem.read(backupFileUri, Charsets.UTF_16).getOrNull()
             } ?: ""
 
             importJson(jsonString, onProgress, clearCacheDir = true)
+        } catch (e: WrongBackupPasswordException) {
+            clearCacheDir()
+            throw e
         } catch (e: Exception) {
             Timber.e("Import error: $e")
             ImportResult(
@@ -172,32 +204,43 @@ class BackupDataUseCase @Inject constructor(
 
     private suspend fun extractAndReadBackupZip(
         backupFileUri: Uri,
+        password: String?,
         onProgress: suspend (progressPercent: Double) -> Unit
     ): String? {
+        onProgress(0.05)
+        val payload = unzipBackupPayload(backupFileUri)
+        onProgress(0.1)
+
+        val bytes = payload.readBytes()
+        if (!BackupCrypto.isEncrypted(bytes)) {
+            return fileSystem.read(payload.toUri(), Charsets.UTF_16).getOrNull()
+        }
+
+        if (password.isNullOrEmpty()) {
+            throw WrongBackupPasswordException()
+        }
+        return String(BackupCrypto.decrypt(bytes, password), Charsets.UTF_16)
+    }
+
+    /** Unzips the backup into the cache dir and returns its single `.json` / `.json.enc` file. */
+    private fun unzipBackupPayload(backupFileUri: Uri): File {
         val folderName = "backup" + System.currentTimeMillis()
         val cacheFolderPath = File(context.cacheDir, folderName)
 
         unzip(context, backupFileUri, cacheFolderPath)
 
         val filesArray = cacheFolderPath.listFiles()
-
-        onProgress(0.05)
-
         if (filesArray == null || filesArray.isEmpty()) {
             error("Couldn't unzip")
         }
 
         val filesList = filesArray.toList().filter {
-            hasJsonExtension(it)
+            hasJsonExtension(it) || it.name.endsWith(ENCRYPTED_SUFFIX, ignoreCase = true)
         }
-
-        onProgress(0.1)
-
         if (filesList.size != 1) {
             error("Didn't unzip exactly one file.")
         }
-
-        return fileSystem.read(filesList[0].toUri(), Charsets.UTF_16).getOrNull()
+        return filesList[0]
     }
 
     suspend fun importJson(
@@ -381,5 +424,9 @@ class BackupDataUseCase @Inject constructor(
 
     private fun clearCacheDir() {
         context.cacheDir.deleteRecursively()
+    }
+
+    private companion object {
+        const val ENCRYPTED_SUFFIX = ".json.enc"
     }
 }

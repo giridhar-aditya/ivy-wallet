@@ -1,6 +1,7 @@
 package com.ivy.wallet
 
 import android.content.Intent
+import android.os.SystemClock
 import androidx.biometric.BiometricPrompt
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,14 +24,9 @@ import com.ivy.ui.R
 import com.ivy.wallet.domain.deprecated.logic.notification.TransactionReminderLogic
 import com.ivy.wallet.migrations.MigrationsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
 @HiltViewModel
@@ -48,10 +44,8 @@ class RootViewModel @Inject constructor(
     companion object {
         const val EXTRA_ADD_TRANSACTION_TYPE = "add_transaction_type_extra"
 
-        const val USER_INACTIVITY_TIME_LIMIT = 60 // Time in seconds
+        const val LOCK_GRACE_PERIOD_MS = 60_000L
     }
-
-    private var appLockEnabled = false
 
     private val _appLocked = MutableStateFlow<Boolean?>(null)
     val appLocked = _appLocked.readOnly()
@@ -75,9 +69,8 @@ class RootViewModel @Inject constructor(
             TestIdlingResource.increment()
 
             ioThread {
-                appLockEnabled = sharedPrefs.getBoolean(SharedPrefs.APP_LOCK_ENABLED, false)
                 // initial app locked state
-                _appLocked.value = appLockEnabled
+                _appLocked.value = isAppLockEnabled()
 
                 if (isOnboardingCompleted()) {
                     navigateOnboardedUser(intent)
@@ -151,9 +144,10 @@ class RootViewModel @Inject constructor(
         return sharedPrefs.getBoolean(SharedPrefs.ONBOARDING_COMPLETED, false)
     }
 
-    // App Lock & UserInactivity --------------------------------------------------------------------
+    // App Lock -------------------------------------------------------------------------------
     fun isAppLockEnabled(): Boolean {
-        return appLockEnabled
+        // Read live so toggling the lock in Settings applies without restarting the app
+        return sharedPrefs.getBoolean(SharedPrefs.APP_LOCK_ENABLED, false)
     }
 
     fun isAppLocked(): Boolean {
@@ -169,39 +163,19 @@ class RootViewModel @Inject constructor(
         _appLocked.value = false
     }
 
-    private val userInactiveTime = AtomicLong(0)
-    private var userInactiveJob: Job? = null
+    private var backgroundedAtMs: Long? = null
 
-    @Suppress("MagicNumber")
-    fun startUserInactiveTimeCounter() {
-        if (userInactiveJob != null && userInactiveJob!!.isActive) return
-
-        userInactiveJob = viewModelScope.launch(Dispatchers.IO) {
-            while (userInactiveTime.get() < USER_INACTIVITY_TIME_LIMIT &&
-                userInactiveJob != null && !userInactiveJob?.isCancelled!!
-            ) {
-                delay(1000)
-                userInactiveTime.incrementAndGet()
-            }
-
-            if (!isAppLocked()) {
-                lockApp()
-            }
-
-            cancel()
-        }
+    fun onAppBackgrounded() {
+        backgroundedAtMs = SystemClock.elapsedRealtime()
     }
 
-    fun checkUserInactiveTimeStatus() {
-        if (userInactiveTime.get() < USER_INACTIVITY_TIME_LIMIT) {
-            if (userInactiveJob != null && userInactiveJob?.isCancelled == false) {
-                userInactiveJob?.cancel()
-                resetUserInactiveTimer()
-            }
+    /** Re-locks only if the app stayed in the background longer than the grace period. */
+    fun onAppForegrounded() {
+        val backgroundedAt = backgroundedAtMs ?: return
+        backgroundedAtMs = null
+        val awayMs = SystemClock.elapsedRealtime() - backgroundedAt
+        if (isAppLockEnabled() && awayMs > LOCK_GRACE_PERIOD_MS) {
+            lockApp()
         }
-    }
-
-    fun resetUserInactiveTimer() {
-        userInactiveTime.set(0)
     }
 }

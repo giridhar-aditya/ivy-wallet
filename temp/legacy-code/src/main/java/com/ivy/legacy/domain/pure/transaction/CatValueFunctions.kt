@@ -27,7 +27,7 @@ object CategoryValueFunctions {
         transaction: Transaction,
         arg: Argument,
     ): BigDecimal = with(transaction) {
-        if (this.categoryId == arg.categoryId) {
+        if (this.categoryId == arg.categoryId && !excludeFromReports) {
             when (type) {
                 TransactionType.INCOME -> amount.toBaseCurrencyOrZero(arg, accountId)
                 TransactionType.EXPENSE -> amount.toBaseCurrencyOrZero(arg, accountId).negate()
@@ -42,7 +42,7 @@ object CategoryValueFunctions {
         transaction: Transaction,
         arg: Argument,
     ): BigDecimal = with(transaction) {
-        if (this.categoryId == arg.categoryId) {
+        if (this.categoryId == arg.categoryId && !excludeFromReports) {
             when (type) {
                 TransactionType.INCOME -> amount.toBaseCurrencyOrZero(arg, accountId)
                 else -> BigDecimal.ZERO
@@ -56,7 +56,7 @@ object CategoryValueFunctions {
         transaction: Transaction,
         arg: Argument,
     ): BigDecimal = with(transaction) {
-        if (this.categoryId == arg.categoryId) {
+        if (this.categoryId == arg.categoryId && !excludeFromReports) {
             when (type) {
                 TransactionType.EXPENSE -> amount.toBaseCurrencyOrZero(arg, accountId)
                 else -> BigDecimal.ZERO
@@ -70,7 +70,7 @@ object CategoryValueFunctions {
         transaction: Transaction,
         arg: Argument,
     ): BigDecimal = with(transaction) {
-        if (this.categoryId == arg.categoryId) {
+        if (this.categoryId == arg.categoryId && !excludeFromReports) {
             when (type) {
                 TransactionType.INCOME -> BigDecimal.ONE
                 else -> BigDecimal.ZERO
@@ -84,7 +84,7 @@ object CategoryValueFunctions {
         transaction: Transaction,
         arg: Argument,
     ): BigDecimal = with(transaction) {
-        if (this.categoryId == arg.categoryId) {
+        if (this.categoryId == arg.categoryId && !excludeFromReports) {
             when (type) {
                 TransactionType.EXPENSE -> BigDecimal.ONE
                 else -> BigDecimal.ZERO

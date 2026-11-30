@@ -68,7 +68,7 @@ data class LoanRecordModalData(
     val baseCurrency: String,
     val loanAccountCurrencyCode: String? = null,
     val selectedAccount: Account? = null,
-    val createLoanRecordTransaction: Boolean = false,
+    val createLoanRecordTransaction: Boolean = true,
     val isLoanInterest: Boolean = false,
     val id: UUID = UUID.randomUUID(),
 )
@@ -104,7 +104,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         mutableStateOf(modal?.selectedAccount)
     }
     var createLoanRecordTrans by remember(modal) {
-        mutableStateOf(modal?.createLoanRecordTransaction ?: false)
+        mutableStateOf(modal?.createLoanRecordTransaction ?: true)
     }
     var loanInterest by remember(modal) {
         mutableStateOf(modal?.isLoanInterest ?: false)
@@ -266,16 +266,6 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         })
 
         Spacer(Modifier.height(16.dp))
-
-        IvyCheckboxWithText(
-            modifier = Modifier
-                .padding(start = 16.dp)
-                .align(Alignment.Start),
-            text = stringResource(R.string.create_main_transaction),
-            checked = createLoanRecordTrans
-        ) {
-            createLoanRecordTrans = it
-        }
 
         AnimatedVisibility(visible = loanRecordType == LoanRecordType.DECREASE) {
             IvyCheckboxWithText(

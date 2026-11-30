@@ -31,7 +31,9 @@ class LTLoanMapper @Inject constructor(
                 selectedAccountId = data.account?.id,
                 title = data.name,
                 isLoanRecord = false,
-                loanRecordType = LoanRecordType.DECREASE
+                loanRecordType = LoanRecordType.DECREASE,
+                personName = data.name,
+                description = data.note
             )
         }
     }
@@ -52,7 +54,9 @@ class LTLoanMapper @Inject constructor(
                 isLoanRecord = false,
                 transaction = transaction,
                 time = transaction?.dateTime,
-                loanRecordType = LoanRecordType.DECREASE
+                loanRecordType = LoanRecordType.DECREASE,
+                personName = loan.name,
+                description = loan.note
             )
         }
     }
@@ -107,7 +111,6 @@ class LTLoanMapper @Inject constructor(
 
             val modifiedLoan = loan.copy(
                 amount = transaction.amount.toDouble(),
-                name = if (transaction.title.isNullOrEmpty()) loan.name else transaction.title!!,
                 type = if (transaction.type == TransactionType.INCOME) LoanType.BORROW else LoanType.LEND,
                 accountId = transaction.accountId
             )

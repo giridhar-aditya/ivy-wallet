@@ -49,6 +49,7 @@ class WalletCategoryLogic @Inject constructor(
             accountFilterSet = accountFilterSet,
             transactions = transactions
         )
+            .filterNot { it.excludeFromReports }
             .sumOf {
                 val amount = exchangeRatesLogic.amountBaseCurrency(
                     transaction = it,
