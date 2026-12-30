@@ -39,6 +39,7 @@ empty rings stay gray. All/Expenses/Income filters show typed category rows,
 including configured categories with zero activity. Planned payments are included
 in their respective totals until paid, and tapping a row or slice opens transactions
 filtered by category and transaction type.
+Category additions and edits refresh Home immediately, without restarting the app.
 
 Categories belong exclusively to Income or Expense. Expense entry and income entry
 offer only matching categories; transfers have no category section. Long-press a
