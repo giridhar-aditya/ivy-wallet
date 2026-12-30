@@ -13,7 +13,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
 import com.ivy.base.legacy.SharedPrefs
-import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.refreshWidget
 import com.ivy.data.backup.BackupDataUseCase
 import com.ivy.data.db.dao.read.SettingsDao
@@ -59,7 +58,6 @@ class SettingsViewModel @Inject constructor(
 
     private val currencyCode = mutableStateOf("")
     private val name = mutableStateOf("")
-    private val currentTheme = mutableStateOf<Theme>(Theme.AUTO)
     private val lockApp = mutableStateOf(false)
     private val showNotifications = mutableStateOf(true)
     private val hideCurrentBalance = mutableStateOf(false)
@@ -77,7 +75,6 @@ class SettingsViewModel @Inject constructor(
         return SettingsState(
             currencyCode = getCurrencyCode(),
             name = getName(),
-            currentTheme = getCurrentTheme(),
             lockApp = getLockApp(),
             showNotifications = getShowNotifications(),
             hideCurrentBalance = getHideCurrentBalance(),
@@ -92,7 +89,6 @@ class SettingsViewModel @Inject constructor(
     private suspend fun onStart() {
         initializeCurrency()
         initializeName()
-        initializeCurrentTheme()
         initializeLockApp()
         initializeShowNotifications()
         initializeHideCurrentBalance()
@@ -115,10 +111,6 @@ class SettingsViewModel @Inject constructor(
         }
 
         name.value = settings.name
-    }
-
-    private suspend fun initializeCurrentTheme() {
-        currentTheme.value = settingsAct(Unit).theme
     }
 
     private fun initializeLockApp() {
@@ -158,11 +150,6 @@ class SettingsViewModel @Inject constructor(
     @Composable
     private fun getName(): String {
         return name.value
-    }
-
-    @Composable
-    private fun getCurrentTheme(): Theme {
-        return currentTheme.value
     }
 
     @Composable
@@ -210,7 +197,6 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetName -> setName(event.newName)
             is SettingsEvent.ExportToCsv -> exportToCSV(event.rootScreen)
             is SettingsEvent.BackupData -> exportToZip(event.rootScreen, event.password)
-            SettingsEvent.SwitchTheme -> switchTheme()
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
             is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
             is SettingsEvent.SetHideCurrentBalance -> setHideCurrentBalance(
@@ -298,16 +284,6 @@ class SettingsViewModel @Inject constructor(
                         fileUri = fileUri
                     )
                 }
-            }
-        }
-    }
-
-    private fun switchTheme() {
-        viewModelScope.launch {
-            settingsAct.getSettingsWithNextTheme().run {
-                updateSettingsAct(this)
-                ivyContext.switchTheme(this.theme)
-                currentTheme.value = this.theme
             }
         }
     }

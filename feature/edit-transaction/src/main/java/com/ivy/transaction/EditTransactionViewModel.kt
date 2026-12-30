@@ -50,6 +50,7 @@ import com.ivy.wallet.domain.action.account.AccountsAct
 import com.ivy.wallet.domain.action.transaction.TrnByIdAct
 import com.ivy.wallet.domain.data.CustomExchangeRateState
 import com.ivy.wallet.domain.deprecated.logic.CategoryCreator
+import com.ivy.wallet.domain.deprecated.logic.MonthlyBillsLogic
 import com.ivy.wallet.domain.deprecated.logic.PlannedPaymentsLogic
 import com.ivy.wallet.domain.deprecated.logic.SmartTitleSuggestionsLogic
 import com.ivy.wallet.domain.deprecated.logic.currency.ExchangeRatesLogic
@@ -93,6 +94,7 @@ class EditTransactionViewModel @Inject constructor(
     private val categoryCreator: CategoryCreator,
     private val accountCreator: AccountCreator,
     private val plannedPaymentsLogic: PlannedPaymentsLogic,
+    private val monthlyBillsLogic: MonthlyBillsLogic,
     private val smartTitleSuggestionsLogic: SmartTitleSuggestionsLogic,
     private val loanTransactionsLogic: LoanTransactionsLogic,
     private val accountsAct: AccountsAct,
@@ -128,6 +130,9 @@ class EditTransactionViewModel @Inject constructor(
     private var displayLoanHelper by mutableStateOf(EditTransactionDisplayLoan())
 
     private var paidHistory: Instant? = null
+
+    // Date/time chosen for a pending planned payment; applied only when the user presses Pay
+    private var plannedPayDateTime: Instant? = null
 
     // This is used to when the transaction is associated with a loan/loan record,
     // used to indicate the background updating of loan/loanRecord data
@@ -382,6 +387,7 @@ class EditTransactionViewModel @Inject constructor(
         transactionType = transaction.type
         initialTitle = transaction.title
         dateTime = transaction.dateTime
+        plannedPayDateTime = null
         description = transaction.description
         dueDate = transaction.dueDate
         paidHistory = transaction.paidFor
@@ -541,11 +547,15 @@ class EditTransactionViewModel @Inject constructor(
 
     private fun handleChangeDate() {
         dateTimePicker.pickDate(
-            initialDate = loadedTransaction?.dateTime,
+            initialDate = loadedTransaction?.dateTime ?: plannedPayDateTime,
         ) { localDate ->
-            val localTime = loadedTransaction().dateTime?.let {
+            val localTime = (loadedTransaction().dateTime ?: plannedPayDateTime)?.let {
                 with(timeConverter) { it.toLocalTime() }
             } ?: timeProvider.localTimeNow()
+            if (isPendingPlannedPayment()) {
+                updateDateTime(localDate.atTime(localTime))
+                return@pickDate
+            }
             loadedTransaction = loadedTransaction().copy(
                 date = localDate,
             )
@@ -555,15 +565,19 @@ class EditTransactionViewModel @Inject constructor(
 
     private fun handleChangeTime() {
         dateTimePicker.pickTime(
-            initialTime = loadedTransaction?.dateTime?.let {
+            initialTime = (loadedTransaction?.dateTime ?: plannedPayDateTime)?.let {
                 with(timeConverter) {
                     it.toLocalDateTime()
                 }
             }?.toLocalTime()
         ) { localTime ->
-            val localDate = loadedTransaction().dateTime?.let {
+            val localDate = (loadedTransaction().dateTime ?: plannedPayDateTime)?.let {
                 with(timeConverter) { it.toLocalDate() }
             } ?: timeProvider.localDateNow()
+            if (isPendingPlannedPayment()) {
+                updateDateTime(localDate.atTime(localTime))
+                return@pickTime
+            }
             loadedTransaction = loadedTransaction().copy(
                 time = localTime,
             )
@@ -571,8 +585,16 @@ class EditTransactionViewModel @Inject constructor(
         }
     }
 
+    private fun isPendingPlannedPayment(): Boolean =
+        dueDate != null && loadedTransaction?.dateTime == null
+
     private fun updateDateTime(newDateTime: LocalDateTime) {
         val newDateTimeUtc = with(timeConverter) { newDateTime.toUTC() }
+        if (isPendingPlannedPayment()) {
+            plannedPayDateTime = newDateTimeUtc
+            dateTime = newDateTimeUtc
+            return
+        }
         loadedTransaction = loadedTransaction().copy(
             dateTime = newDateTimeUtc,
         )
@@ -593,12 +615,14 @@ class EditTransactionViewModel @Inject constructor(
         viewModelScope.launch {
             plannedPaymentsLogic.payOrGetLegacy(
                 transaction = loadedTransaction(),
-                syncTransaction = false
+                syncTransaction = false,
+                paidAt = plannedPayDateTime,
             ) { paidTransaction ->
                 loadedTransaction = paidTransaction
                 paidHistory = paidTransaction.paidFor
                 dueDate = paidTransaction.dueDate
                 dateTime = paidTransaction.dateTime
+                plannedPayDateTime = null
 
                 saveIfEditMode(
                     closeScreen = true
@@ -612,6 +636,7 @@ class EditTransactionViewModel @Inject constructor(
             ioThread {
                 loadedTransaction?.let {
                     transactionRepo.deleteById(TransactionId(it.id))
+                    monthlyBillsLogic.restorePendingPayment(it)
                 }
                 closeScreen()
             }
@@ -906,8 +931,10 @@ class EditTransactionViewModel @Inject constructor(
     private fun saveIfEditMode(closeScreen: Boolean = false) {
         if (editMode) {
             hasChanges = true
-
             save(closeScreen)
+            if (dueDate != null) {
+                hasChanges = false
+            }
         }
     }
 

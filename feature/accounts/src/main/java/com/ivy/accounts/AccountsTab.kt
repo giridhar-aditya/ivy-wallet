@@ -19,6 +19,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +49,9 @@ import com.ivy.legacy.utils.clickableNoIndication
 import com.ivy.legacy.utils.horizontalSwipeListener
 import com.ivy.legacy.utils.rememberInteractionSource
 import com.ivy.legacy.utils.rememberSwipeListenerState
+import com.ivy.legacy.utils.onScreenStart
+import com.ivy.navigation.PlannedPaymentsScreen
+import com.ivy.navigation.EditTransactionScreen
 import com.ivy.navigation.TransactionsScreen
 import com.ivy.navigation.navigation
 import com.ivy.navigation.screenScopedViewModel
@@ -56,6 +63,7 @@ import com.ivy.wallet.ui.theme.components.BalanceRow
 import com.ivy.wallet.ui.theme.components.BalanceRowMini
 import com.ivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.ivy.wallet.ui.theme.components.ReorderButton
+import com.ivy.wallet.ui.theme.components.IvyIcon
 import com.ivy.wallet.ui.theme.components.ReorderModalSingleType
 import com.ivy.wallet.ui.theme.dynamicContrast
 import com.ivy.wallet.ui.theme.findContrastTextColor
@@ -67,6 +75,7 @@ import java.util.UUID
 fun BoxWithConstraintsScope.AccountsTab() {
     val viewModel: AccountsViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
+    onScreenStart { viewModel.onStart() }
 
     UI(
         state = uiState,
@@ -81,6 +90,7 @@ private fun BoxWithConstraintsScope.UI(
 ) {
     val nav = navigation()
     val ivyContext = com.ivy.legacy.ivyWalletCtx()
+    var plannedPaymentsExpanded by remember { mutableStateOf(true) }
     var listState = rememberLazyListState()
     if (!state.accountsData.isEmpty()) {
         listState = rememberScrollPositionListState(
@@ -99,7 +109,7 @@ private fun BoxWithConstraintsScope.UI(
                 sensitivity = 200,
                 state = rememberSwipeListenerState(),
                 onSwipeLeft = {
-                    ivyContext.selectMainTab(com.ivy.legacy.data.model.MainTab.HOME)
+                    ivyContext.selectMainTab(com.ivy.legacy.data.model.MainTab.LOANS)
                 },
                 onSwipeRight = {
                     ivyContext.selectMainTab(com.ivy.legacy.data.model.MainTab.HOME)
@@ -148,6 +158,45 @@ private fun BoxWithConstraintsScope.UI(
                 }
                 Spacer(Modifier.height(16.dp))
             }
+        }
+        item {
+            Row(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 16.dp)
+                    .fillMaxWidth()
+                    .clip(UI.shapes.r4)
+                    .background(UI.colors.medium)
+                    .clickable { nav.navigateTo(PlannedPaymentsScreen) }
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .testTag("accounts_planned_payments"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IvyIcon(
+                    icon = R.drawable.home_more_menu_planned_payments,
+                    tint = UI.colors.pureInverse,
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(R.string.planned_payments_inline),
+                    style = UI.typo.b2.style(fontWeight = FontWeight.ExtraBold),
+                )
+                IvyIcon(icon = R.drawable.ic_arrow_right, tint = UI.colors.pureInverse)
+            }
+            MonthlyBillsCard(
+                monthlyBills = state.monthlyBills,
+                expanded = plannedPaymentsExpanded,
+                onExpandedChange = { plannedPaymentsExpanded = it },
+                onPaid = { bill ->
+                    nav.navigateTo(
+                        EditTransactionScreen(
+                            initialTransactionId = bill.transactionId,
+                            type = bill.type,
+                        )
+                    )
+                },
+            )
         }
         items(state.accountsData) {
             Spacer(Modifier.height(16.dp))

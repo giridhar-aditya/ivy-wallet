@@ -3,8 +3,11 @@ package com.ivy.wallet
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.DocumentsContract
@@ -14,6 +17,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
@@ -38,7 +42,6 @@ import com.ivy.design.api.IvyDesign
 import com.ivy.design.api.IvyUI
 import com.ivy.design.system.IvyMaterial3Theme
 import com.ivy.domain.RootScreen
-import com.ivy.legacy.Constants
 import com.ivy.legacy.IvyWalletCtx
 import com.ivy.legacy.appDesign
 import com.ivy.legacy.utils.activityForResultLauncher
@@ -87,6 +90,9 @@ class RootActivity : AppCompatActivity(), RootScreen {
 
     private val viewModel: RootViewModel by viewModels()
 
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     @OptIn(ExperimentalFoundationApi::class, ExperimentalAnimationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -94,6 +100,7 @@ class RootActivity : AppCompatActivity(), RootScreen {
         // Masks the app in the Recents switcher and blocks screenshots
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         setupApp()
+        requestNotificationPermission()
         setContent {
             val viewModel: RootViewModel = viewModel()
             val isSystemInDarkTheme = isSystemInDarkTheme()
@@ -150,6 +157,16 @@ class RootActivity : AppCompatActivity(), RootScreen {
             ) {
                 dateTimePicker.Content()
             }
+        }
+    }
+
+    // Planned payment reminders need the runtime notification permission on Android 13+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
@@ -372,18 +389,6 @@ class RootActivity : AppCompatActivity(), RootScreen {
         }
     }
 
-    override fun shareIvyWallet() {
-        val share = Intent.createChooser(
-            Intent().apply {
-                action = Intent.ACTION_SEND
-                putExtra(Intent.EXTRA_TEXT, Constants.URL_IVY_WALLET_GOOGLE_PLAY)
-                type = "text/plain"
-            },
-            null
-        )
-        startActivity(share)
-    }
-
     @Suppress("SwallowedException")
     override fun openGooglePlayAppPage(appId: String) {
         try {
@@ -424,11 +429,6 @@ class RootActivity : AppCompatActivity(), RootScreen {
 
     override val isDebug: Boolean
         get() = BuildConfig.DEBUG
-    override val buildVersionName: String
-        get() = BuildConfig.VERSION_NAME
-    override val buildVersionCode: Int
-        get() = BuildConfig.VERSION_CODE
-
     override fun <T> pinWidget(widget: Class<T>) {
         val appWidgetManager: AppWidgetManager = this.getSystemService(AppWidgetManager::class.java)
         val addTransactionWidget = ComponentName(this, widget)

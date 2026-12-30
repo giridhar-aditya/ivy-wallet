@@ -8,11 +8,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -49,7 +51,7 @@ import com.ivy.legacy.utils.densityScope
 import com.ivy.legacy.utils.lerp
 import com.ivy.legacy.utils.navigationBarInset
 import com.ivy.legacy.utils.rememberInteractionSource
-import com.ivy.legacy.utils.springBounceFast
+import com.ivy.legacy.utils.springSmooth
 import com.ivy.legacy.utils.toDensityDp
 import com.ivy.legacy.utils.toDensityPx
 import com.ivy.ui.R
@@ -84,6 +86,7 @@ fun BoxWithConstraintsScope.BottomBar(
     onAddTransfer: () -> Unit,
     onAddPlannedPayment: () -> Unit,
     onAddLoan: () -> Unit,
+    onAddCategory: () -> Unit,
 
     showAddAccountModal: () -> Unit,
 ) {
@@ -103,17 +106,17 @@ fun BoxWithConstraintsScope.BottomBar(
     val screenHeightDp = densityScope { ivyContext.screenHeight.toDp() }
     val expandedBackgroundOffset by animateDpAsState(
         targetValue = if (expanded) 0.dp else screenHeightDp,
-        animationSpec = springBounceFast()
+        animationSpec = springSmooth()
     )
 
     val fabRotation by animateFloatAsState(
         targetValue = if (expanded) 45f else 0f,
-        animationSpec = springBounceFast()
+        animationSpec = springSmooth()
     )
 
     val buttonsShownPercent by animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
-        animationSpec = springBounceFast()
+        animationSpec = springSmooth()
     )
 
     Row(
@@ -128,44 +131,31 @@ fun BoxWithConstraintsScope.BottomBar(
             },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Two tabs on the left and one on the right keep the "+" button centered
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically
+        Tab(
+            icon = R.drawable.ic_home,
+            name = stringResource(R.string.home),
+            selected = tab == MainTab.HOME,
+            selectedColor = Ivy
         ) {
-            Tab(
-                icon = R.drawable.ic_home,
-                name = stringResource(R.string.home),
-                selected = tab == MainTab.HOME,
-                selectedColor = Ivy
-            ) {
-                selectTab(MainTab.HOME)
-            }
-
-            Tab(
-                icon = R.drawable.ic_accounts,
-                name = stringResource(R.string.accounts),
-                selected = tab == MainTab.ACCOUNTS,
-                selectedColor = Green
-            ) {
-                selectTab(MainTab.ACCOUNTS)
-            }
+            selectTab(MainTab.HOME)
         }
 
-        Spacer(Modifier.width(FAB_BUTTON_SIZE))
-
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically
+        Tab(
+            icon = R.drawable.ic_accounts,
+            name = stringResource(R.string.accounts),
+            selected = tab == MainTab.ACCOUNTS,
+            selectedColor = Green
         ) {
-            Tab(
-                icon = R.drawable.ic_custom_loan_s,
-                name = stringResource(R.string.lent_tab),
-                selected = tab == MainTab.LOANS,
-                selectedColor = Purple
-            ) {
-                selectTab(MainTab.LOANS)
-            }
+            selectTab(MainTab.ACCOUNTS)
+        }
+
+        Tab(
+            icon = R.drawable.ic_custom_loan_s,
+            name = stringResource(R.string.loans),
+            selected = tab == MainTab.LOANS,
+            selectedColor = Purple
+        ) {
+            selectTab(MainTab.LOANS)
         }
     }
 
@@ -185,7 +175,7 @@ fun BoxWithConstraintsScope.BottomBar(
     // ------------------------------------ BUTTONS--------------------------------------------------
     val fabStartX = ivyContext.screenWidth / 2 - FAB_BUTTON_SIZE.toDensityPx() / 2
     val fabStartY = ivyContext.screenHeight - navigationBarInset() -
-            30.dp.toDensityPx() - FAB_BUTTON_SIZE.toDensityPx()
+            72.dp.toDensityPx() - FAB_BUTTON_SIZE.toDensityPx()
 
     TransactionButtons(
         buttonsShownPercent = buttonsShownPercent,
@@ -283,13 +273,13 @@ fun BoxWithConstraintsScope.BottomBar(
         }
     ) {
         when (tab) {
-            MainTab.HOME, MainTab.LOANS -> {
-                expanded = !expanded
-            }
+            MainTab.HOME -> onAddCategory()
 
             MainTab.ACCOUNTS -> {
                 showAddAccountModal()
             }
+
+            MainTab.LOANS -> onAddLoan()
         }
     }
 }
@@ -671,31 +661,29 @@ private fun RowScope.Tab(
     selectedColor: Color,
     onClick: () -> Unit,
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .weight(1f)
             .clip(UI.shapes.rFull)
             .clickable(onClick = onClick)
-            .padding(top = 12.dp, bottom = 16.dp)
+            .padding(top = 10.dp, bottom = 12.dp)
             .testTag(name.lowercase()),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         IvyIcon(
             icon = icon,
             tint = if (selected) selectedColor else UI.colors.pureInverse
         )
 
-        if (selected) {
-            Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
-            Text(
-                text = name,
-                style = UI.typo.c.style(
-                    fontWeight = FontWeight.Bold,
-                    color = selectedColor
-                )
+        Text(
+            text = name,
+            style = UI.typo.c.style(
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) selectedColor else UI.colors.gray
             )
-        }
+        )
     }
 }

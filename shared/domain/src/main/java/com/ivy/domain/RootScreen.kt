@@ -8,18 +8,6 @@ interface RootScreen {
      */
     val isDebug: Boolean
 
-    /**
-     * BuildConfig.VERSION_NAME
-     */
-    val buildVersionName: String
-
-    /**
-     * BuildConfig.VERSION_CODE
-     */
-    val buildVersionCode: Int
-
-    fun shareIvyWallet()
-
     fun openUrlInBrowser(url: String)
 
     fun shareCSVFile(fileUri: Uri)

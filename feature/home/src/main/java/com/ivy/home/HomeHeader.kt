@@ -6,8 +6,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -19,15 +19,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.ivy.base.model.TransactionType
 import com.ivy.design.api.LocalTimeConverter
@@ -46,8 +48,7 @@ import com.ivy.legacy.utils.horizontalSwipeListener
 import com.ivy.legacy.utils.isNotNullOrBlank
 import com.ivy.legacy.utils.rememberInteractionSource
 import com.ivy.legacy.utils.rememberSwipeListenerState
-import com.ivy.legacy.utils.springBounce
-import com.ivy.legacy.utils.verticalSwipeListener
+import com.ivy.legacy.utils.springSmooth
 import com.ivy.navigation.PieChartStatisticScreen
 import com.ivy.navigation.navigation
 import com.ivy.ui.R
@@ -81,9 +82,7 @@ internal fun HomeHeader(
     Column {
         val percentExpanded by animateFloatAsState(
             targetValue = if (expanded) 1f else 0f,
-            animationSpec = springBounce(
-                stiffness = Spring.StiffnessLow
-            ),
+            animationSpec = springSmooth(),
             label = "Home Header Expand Collapse"
         )
 
@@ -129,84 +128,109 @@ private fun HeaderStickyRow(
     onHiddenBalanceClick: () -> Unit,
     onSelectPreviousMonth: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.End,
-    ) {
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(
-                modifier = Modifier
-                    .alpha(percentExpanded)
-                    .testTag("home_greeting_text"),
-                text = if (name.isNotNullOrBlank()) {
-                    stringResource(
-                        R.string.hi_name,
-                        name,
-                    )
-                } else {
-                    stringResource(R.string.hi)
-                },
-                style = UI.typo.b1.style(
-                    fontWeight = FontWeight.ExtraBold,
-                    color = UI.colors.pureInverse,
-                ),
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-            )
-
-            // Balance mini row
-            if (percentExpanded < 1f) {
-                BalanceRowMini(
-                    modifier = Modifier
-                        .alpha(alpha = 1f - percentExpanded)
-                        .clickableNoIndication(rememberInteractionSource()) {
-                            if (hideBalance) {
-                                onHiddenBalanceClick()
-                            } else {
-                                onBalanceClick()
-                            }
-                        },
-                    currency = currency,
-                    balance = balance,
-                    shortenBigNumbers = true,
-                    hiddenMode = hideBalance,
-                    doubleRowDisplay = true,
-                )
-            }
-        }
-
+    val greeting = if (name.isNotNullOrBlank()) {
+        stringResource(R.string.hi_name, name)
+    } else {
+        stringResource(R.string.hi)
+    }
+    val greetingStyle = UI.typo.b1.style(
+        fontWeight = FontWeight.ExtraBold,
+        color = UI.colors.pureInverse,
+    )
+    val periodLabel = period.toDisplayShort(
+        startDateOfMonth = ivyWalletCtx().startDayOfMonth,
+        timeConverter = LocalTimeConverter.current,
+        timeProvider = LocalTimeProvider.current,
+        timeFormatter = LocalTimeFormatter.current,
+    )
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val PeriodButton: @Composable () -> Unit = {
         IvyOutlinedButton(
             modifier = Modifier.horizontalSwipeListener(
                 sensitivity = 75,
                 state = rememberSwipeListenerState(),
-                onSwipeLeft = {
-                    onSelectNextMonth()
-                },
-                onSwipeRight = {
-                    onSelectPreviousMonth()
-                },
+                onSwipeLeft = { onSelectNextMonth() },
+                onSwipeRight = { onSelectPreviousMonth() },
             ),
             iconStart = R.drawable.ic_calendar,
-            text = period.toDisplayShort(
-                startDateOfMonth = ivyWalletCtx().startDayOfMonth,
-                timeConverter = LocalTimeConverter.current,
-                timeProvider = LocalTimeProvider.current,
-                timeFormatter = LocalTimeFormatter.current,
-            ),
+            text = periodLabel,
             minWidth = 130.dp,
         ) {
             onShowMonthModal()
         }
-
-        Spacer(Modifier.width(12.dp))
-
-        Spacer(Modifier.width(40.dp)) // settings menu button spacer
+    }
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp),
+    ) {
+        val calendarWidth = maxOf(
+            with(density) { 130.dp.toPx() },
+            textMeasurer.measure(
+                text = periodLabel,
+                style = UI.typo.b2.style(fontWeight = FontWeight.Bold),
+                softWrap = false,
+            ).size.width + with(density) { 64.dp.toPx() },
+        )
+        val compactGreetingWidth = constraints.maxWidth -
+            calendarWidth - with(density) { 60.dp.toPx() }
+        val stacked = percentExpanded >= 0.5f && textMeasurer.measure(
+            text = greeting,
+            style = greetingStyle.copy(fontSize = greetingStyle.fontSize * 0.85f),
+            softWrap = false,
+        ).size.width > compactGreetingWidth
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BoxWithConstraints(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    val fontScale = remember(greeting, constraints.maxWidth, greetingStyle, textMeasurer) {
+                        listOf(1f, 0.95f, 0.9f, 0.85f).firstOrNull { scale ->
+                            textMeasurer.measure(
+                                text = greeting,
+                                style = greetingStyle.copy(fontSize = greetingStyle.fontSize * scale),
+                                softWrap = false,
+                            ).size.width <= constraints.maxWidth
+                        } ?: 0.85f
+                    }
+                    Text(
+                        modifier = Modifier
+                            .alpha(percentExpanded)
+                            .testTag("home_greeting_text"),
+                        text = greeting,
+                        style = greetingStyle.copy(fontSize = greetingStyle.fontSize * fontScale),
+                    )
+                    if (percentExpanded < 1f) {
+                        BalanceRowMini(
+                            modifier = Modifier
+                                .alpha(alpha = 1f - percentExpanded)
+                                .clickableNoIndication(rememberInteractionSource()) {
+                                    if (hideBalance) onHiddenBalanceClick() else onBalanceClick()
+                                },
+                            currency = currency,
+                            balance = balance,
+                            shortenBigNumbers = true,
+                            hiddenMode = hideBalance,
+                            doubleRowDisplay = true,
+                        )
+                    }
+                }
+                if (!stacked) {
+                    Spacer(Modifier.width(8.dp))
+                    PeriodButton()
+                }
+                Spacer(Modifier.width(52.dp))
+            }
+            if (stacked) {
+                Spacer(Modifier.height(8.dp))
+                PeriodButton()
+            }
+        }
     }
 }
 
@@ -220,21 +244,13 @@ fun CashFlowInfo(
     hideBalance: Boolean,
     hideIncome: Boolean,
     onHiddenIncomeClick: () -> Unit,
-    onOpenMoreMenu: () -> Unit,
     onBalanceClick: () -> Unit,
     percentExpanded: Float,
     onHiddenBalanceClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier
-            .verticalSwipeListener(
-                sensitivity = Constants.SWIPE_DOWN_THRESHOLD_OPEN_MORE_MENU,
-                state = rememberSwipeListenerState(),
-                onSwipeDown = {
-                    onOpenMoreMenu()
-                },
-            ),
+        modifier = modifier,
     ) {
         BalanceRow(
             modifier = Modifier

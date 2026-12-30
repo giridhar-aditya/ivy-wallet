@@ -403,7 +403,7 @@ private fun getTransactionDescription(transaction: Transaction): String? {
                 transaction.dueDate == null &&
                 paidFor != null -> {
             stringResource(
-                R.string.bill_paid,
+                R.string.bill_paid_description,
                 paidFor.month.name.lowercase().capitalizeLocal(),
                 paidFor.year.toString()
             )

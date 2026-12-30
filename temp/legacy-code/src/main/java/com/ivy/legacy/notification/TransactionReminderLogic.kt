@@ -21,6 +21,8 @@ class TransactionReminderLogic @Inject constructor(
         private const val UNIQUE_WORK_NAME_V1 = "transaction_reminder_work"
         private const val UNIQUE_WORK_NAME_V2 = "transaction_reminder_work_v2"
         private const val UNIQUE_WORK_NAME_TEST = "transaction_reminder_work_test"
+        private const val UNIQUE_WORK_NAME_PLANNED_PAYMENTS = "planned_payment_reminder_work"
+        private const val PLANNED_PAYMENT_REMINDER_HOUR = 9
     }
 
     fun testNow() {
@@ -36,6 +38,8 @@ class TransactionReminderLogic @Inject constructor(
     }
 
     fun scheduleReminder() {
+        schedulePlannedPaymentReminder()
+
         if (!fetchShowNotifications()) {
             return
         }
@@ -62,6 +66,29 @@ class TransactionReminderLogic @Inject constructor(
             .getInstance(appContext)
             .enqueueUniquePeriodicWork(
                 UNIQUE_WORK_NAME_V2,
+                ExistingPeriodicWorkPolicy.KEEP,
+                workBuilder.build()
+            )
+    }
+
+    /** Daily check that notifies about planned payments due on that day. */
+    fun schedulePlannedPaymentReminder() {
+        if (!fetchShowNotifications()) {
+            return
+        }
+
+        val now = timeNowLocal()
+        val todayRun = now.withHour(PLANNED_PAYMENT_REMINDER_HOUR).withMinute(0).withSecond(0)
+        val nextRun = if (todayRun.isAfter(now)) todayRun else todayRun.plusDays(1)
+        val initialDelaySeconds = nextRun.toEpochSeconds() - now.toEpochSeconds()
+
+        val workBuilder = PeriodicWorkRequestBuilder<PlannedPaymentReminderWorker>(24, TimeUnit.HOURS)
+            .setInitialDelay(initialDelaySeconds.coerceAtLeast(0), TimeUnit.SECONDS)
+
+        WorkManager
+            .getInstance(appContext)
+            .enqueueUniquePeriodicWork(
+                UNIQUE_WORK_NAME_PLANNED_PAYMENTS,
                 ExistingPeriodicWorkPolicy.KEEP,
                 workBuilder.build()
             )

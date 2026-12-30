@@ -14,6 +14,11 @@ fun <T> springBounceFast() = springBounce<T>(
     stiffness = 2000f
 )
 
+fun <T> springSmooth() = spring<T>(
+    dampingRatio = 1f,
+    stiffness = 900f,
+)
+
 fun <T> springBounceMedium() = spring<T>(
     dampingRatio = 0.75f,
     stiffness = Spring.StiffnessLow,

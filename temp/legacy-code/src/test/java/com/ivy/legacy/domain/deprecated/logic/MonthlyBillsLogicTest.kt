@@ -74,6 +74,11 @@ class MonthlyBillsLogicTest {
         coEvery { transactionDao.findAllByRecurringRuleId(any()) } answers {
             transactionsByRule[firstArg()].orEmpty()
         }
+        coEvery { transactionDao.findAllDueToBetween(any(), any()) } answers {
+            transactionsByRule.values.flatten().filter {
+                it.dueDate != null && it.dueDate!! >= firstArg() && it.dueDate!! <= secondArg()
+            }
+        }
 
         val accountRepository = mockk<AccountRepository>()
         coEvery { accountRepository.findById(AccountId(accountUuid)) } returns Account(
@@ -106,6 +111,13 @@ class MonthlyBillsLogicTest {
                 accounts = any()
             )
         } answers { firstArg<PlannedPaymentRule>().amount }
+        coEvery {
+            exchangeRatesLogic.amountBaseCurrency(
+                transaction = any<com.ivy.base.legacy.Transaction>(),
+                baseCurrency = any(),
+                accounts = any()
+            )
+        } answers { firstArg<com.ivy.base.legacy.Transaction>().amount.toDouble() }
 
         val timeProvider = mockk<TimeProvider>()
         every { timeProvider.localDateNow() } returns today
@@ -274,6 +286,73 @@ class MonthlyBillsLogicTest {
         bills.bills.map { it.title } shouldBe listOf("Rent", "Wifi")
         bills.bills.map { it.paid } shouldBe listOf(false, true)
         bills.remainingAmount shouldBe 1000.0
+    }
+    // endregion
+
+    // region Deleting a paid planned payment
+    private fun paidLegacy(
+        rule: PlannedPaymentRuleEntity?,
+        dueDate: String,
+        ruleId: UUID? = rule?.id
+    ) = com.ivy.base.legacy.Transaction(
+        accountId = accountUuid,
+        type = TransactionType.EXPENSE,
+        amount = (rule?.amount ?: 750.0).toBigDecimal(),
+        title = rule?.title ?: "Rent",
+        dateTime = date("2027-01-12"),
+        paidFor = date(dueDate),
+        recurringRuleId = ruleId
+    )
+
+    @Test
+    fun `deleting a paid recurring payment makes it pending again and reopens the month`() = runTest {
+        val rule = rule(lastPaidMonth = "2027-01")
+        instances(rule)
+
+        logic.restorePendingPayment(paidLegacy(rule, "2027-01-05"))
+
+        val pending = savedTransactions.single()
+        pending.settled shouldBe false
+        pending.time shouldBe date("2027-01-05")
+        pending.metadata.recurringRuleId shouldBe rule.id
+        savedRules.single().lastPaidMonth shouldBe null
+    }
+
+    @Test
+    fun `deleting a paid one-time payment brings back its rule and a pending instance`() = runTest {
+        val ruleId = UUID.randomUUID()
+
+        logic.restorePendingPayment(paidLegacy(rule = null, dueDate = "2027-01-20", ruleId = ruleId))
+
+        savedRules.single().let {
+            it.id shouldBe ruleId
+            it.oneTime shouldBe true
+            it.amount shouldBe 750.0
+        }
+        savedTransactions.single().settled shouldBe false
+    }
+
+    @Test
+    fun `deleting something that was never a paid planned payment changes nothing`() = runTest {
+        val rule = rule()
+        instances(rule)
+
+        logic.restorePendingPayment(paidLegacy(rule, "2027-01-05").copy(paidFor = null))
+        logic.restorePendingPayment(paidLegacy(rule, "2027-01-05").copy(recurringRuleId = null))
+        logic.restorePendingPayment(paidLegacy(rule, "2027-01-05").copy(dateTime = null))
+
+        savedTransactions.size shouldBe 0
+        savedRules.size shouldBe 0
+    }
+
+    @Test
+    fun `restoring does not duplicate an instance that is already pending`() = runTest {
+        val rule = rule()
+        instances(rule, "2027-01-05")
+
+        logic.restorePendingPayment(paidLegacy(rule, "2027-01-05"))
+
+        savedTransactions.size shouldBe 0
     }
     // endregion
 }

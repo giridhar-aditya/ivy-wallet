@@ -14,7 +14,6 @@ sealed interface HomeEvent {
     data object HiddenIncomeClick : HomeEvent
     data class SetExpanded(val expanded: Boolean) : HomeEvent
 
-    data object SwitchTheme : HomeEvent
 
     data class SetBuffer(val buffer: Double) : HomeEvent
 
@@ -28,8 +27,6 @@ sealed interface HomeEvent {
 
     data class DismissCustomerJourneyCard(val card: CustomerJourneyCardModel) : HomeEvent
 
-    data class PayMonthlyBill(val ruleId: UUID) : HomeEvent
-    data class SetMonthlyBillsExpanded(val expanded: Boolean) : HomeEvent
 
     data object SelectNextMonth : HomeEvent
     data object SelectPreviousMonth : HomeEvent

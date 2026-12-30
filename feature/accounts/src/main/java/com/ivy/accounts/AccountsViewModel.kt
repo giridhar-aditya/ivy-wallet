@@ -3,7 +3,6 @@ package com.ivy.accounts
 import android.annotation.SuppressLint
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +25,8 @@ import com.ivy.ui.R
 import com.ivy.wallet.domain.action.settings.BaseCurrencyAct
 import com.ivy.wallet.domain.action.viewmodel.account.AccountDataAct
 import com.ivy.wallet.domain.action.wallet.CalcWalletBalanceAct
+import com.ivy.wallet.domain.deprecated.logic.MonthlyBills
+import com.ivy.wallet.domain.deprecated.logic.MonthlyBillsLogic
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.ImmutableList
@@ -51,6 +52,7 @@ class AccountsViewModel @Inject constructor(
     private val features: Features,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
+    private val monthlyBillsLogic: MonthlyBillsLogic,
 ) : ComposeViewModel<AccountsState, AccountsEvent>() {
     private var baseCurrency by mutableStateOf("")
     private var accountsData by mutableStateOf(listOf<AccountData>())
@@ -59,6 +61,7 @@ class AccountsViewModel @Inject constructor(
     private var totalBalanceWithoutExcluded by mutableStateOf("")
     private var totalBalanceWithoutExcludedText by mutableStateOf("")
     private var reorderVisible by mutableStateOf(false)
+    private var monthlyBills by mutableStateOf(MonthlyBills.Empty)
 
     init {
         viewModelScope.launch {
@@ -78,10 +81,6 @@ class AccountsViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): AccountsState {
-        LaunchedEffect(Unit) {
-            onStart()
-        }
-
         return AccountsState(
             baseCurrency = getBaseCurrency(),
             accountsData = getAccountsData(),
@@ -91,7 +90,8 @@ class AccountsViewModel @Inject constructor(
             totalBalanceWithoutExcludedText = getTotalBalanceWithoutExcludedText(),
             reorderVisible = getReorderVisible(),
             compactAccountsModeEnabled = getCompactAccountsMode(),
-            hideTotalBalance = getHideTotalBalance()
+            hideTotalBalance = getHideTotalBalance(),
+            monthlyBills = monthlyBills,
         )
     }
 
@@ -159,7 +159,7 @@ class AccountsViewModel @Inject constructor(
         startInternally()
     }
 
-    private fun onStart() {
+    fun onStart() {
         viewModelScope.launch(Dispatchers.Default) {
             startInternally()
         }
@@ -170,6 +170,7 @@ class AccountsViewModel @Inject constructor(
             startDayOfMonth = ivyContext.startDayOfMonth
         ) // this must be monthly
         val range = period.toRange(ivyContext.startDayOfMonth, timeConverter, timeProvider)
+        monthlyBills = monthlyBillsLogic.load(range)
 
         val baseCurrencyCode = baseCurrencyAct(Unit)
         val accounts = accountRepository.findAll().toImmutableList()

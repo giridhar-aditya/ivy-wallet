@@ -83,7 +83,7 @@ fun BoxWithConstraintsScope.EditPlannedScreen(screen: EditPlannedScreen) {
 }
 
 /**
- * Flow Empty: Type -> Amount -> Category -> Recurring Rule -> Title
+ * Flow Empty: Type -> Amount -> Recurring Rule -> Title (the title is the category)
  * Flow Amount + Category: Recurring Rule -> Title
  */
 @Suppress("LongMethod")
@@ -164,17 +164,6 @@ private fun BoxWithConstraintsScope.UI(
                 }
             }
         )
-
-        if (state.transactionType != TransactionType.TRANSFER) {
-            Spacer(Modifier.height(32.dp))
-
-            Category(
-                category = state.category,
-                onChooseCategory = {
-                    onEvent(EditPlannedScreenEvent.OnCategoryModalVisible(true))
-                }
-            )
-        }
 
         Spacer(Modifier.height(32.dp))
 
@@ -264,10 +253,6 @@ private fun BoxWithConstraintsScope.UI(
         onAmountChanged = {
             onEvent(EditPlannedScreenEvent.OnAmountChanged(it))
             when {
-                shouldFocusCategory(state.category, state.transactionType) -> {
-                    onEvent(EditPlannedScreenEvent.OnCategoryModalVisible(true))
-                }
-
                 shouldFocusRecurring(
                     state.startDate,
                     state.intervalN,
@@ -307,46 +292,6 @@ private fun BoxWithConstraintsScope.UI(
     )
 
     // Modals
-    ChooseCategoryModal(
-        visible = state.categoryModalVisible,
-        initialCategory = state.category,
-        categories = state.categories,
-        showCategoryModal = {
-            onEvent(
-                EditPlannedScreenEvent.OnCategoryModalDataChanged(
-                    CategoryModalData(it)
-                )
-            )
-        },
-        onCategoryChanged = {
-            onEvent(EditPlannedScreenEvent.OnCategoryChanged(it))
-            onEvent(
-                EditPlannedScreenEvent.OnRecurringRuleModalDataChanged(
-                    RecurringRuleModalData(
-                        initialStartDate = state.startDate,
-                        initialIntervalN = state.intervalN,
-                        initialIntervalType = state.intervalType,
-                        initialOneTime = state.oneTime
-                    )
-                )
-            )
-        },
-        dismiss = {
-            onEvent(EditPlannedScreenEvent.OnCategoryModalVisible(false))
-        }
-    )
-
-    CategoryModal(
-        modal = state.categoryModalData,
-        onCreateCategory = { onEvent(EditPlannedScreenEvent.OnCreateCategory(it)) },
-        onEditCategory = {
-            onEvent(EditPlannedScreenEvent.OnEditCategory(it))
-        },
-        dismiss = {
-            onEvent(EditPlannedScreenEvent.OnCategoryModalDataChanged(null))
-        }
-    )
-
     AccountModal(
         modal = state.accountModalData,
         onCreateAccount = { onEvent(EditPlannedScreenEvent.OnCreateAccount(it)) },
@@ -402,10 +347,6 @@ private fun BoxWithConstraintsScope.UI(
             )
 
             when {
-                shouldFocusCategory(state.category, state.transactionType) -> {
-                    onEvent(EditPlannedScreenEvent.OnCategoryModalVisible(true))
-                }
-
                 shouldFocusTitle(titleTextFieldValue, state.transactionType) -> {
                     titleFocus.requestFocus()
                 }
@@ -416,11 +357,6 @@ private fun BoxWithConstraintsScope.UI(
         }
     )
 }
-
-private fun shouldFocusCategory(
-    category: Category?,
-    type: TransactionType,
-): Boolean = category == null && type != TransactionType.TRANSFER
 
 private fun shouldFocusTitle(
     titleTextFieldValue: TextFieldValue,
@@ -487,6 +423,7 @@ private fun AutopayToggle(
 
 @Preview
 @Composable
+@ExperimentalFoundationApi
 private fun Preview() {
     IvyWalletPreview {
         UI(

@@ -1,4 +1,4 @@
-package com.ivy.home
+package com.ivy.accounts
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -35,13 +35,12 @@ import com.ivy.wallet.ui.theme.White
 import com.ivy.wallet.ui.theme.components.IvyIcon
 import java.util.UUID
 
-/** Collapsible "Upcoming Bills & EMIs" checklist for the current calendar month. */
 @Composable
 fun MonthlyBillsCard(
     monthlyBills: MonthlyBills,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
-    onPaid: (UUID) -> Unit,
+    onPaid: (MonthlyBill) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (monthlyBills.bills.isEmpty()) return
@@ -91,7 +90,7 @@ fun MonthlyBillsCard(
         AnimatedVisibility(visible = expanded) {
             Column {
                 for (bill in monthlyBills.bills) {
-                    MonthlyBillRow(bill = bill, onPaid = { onPaid(bill.ruleId) })
+                    MonthlyBillRow(bill = bill, onPaid = { onPaid(bill) })
                 }
 
                 Spacer(Modifier.padding(bottom = 8.dp))
@@ -205,6 +204,7 @@ private fun PreviewMonthlyBillsCard() {
                 bills = listOf(
                     MonthlyBill(
                         ruleId = UUID.randomUUID(),
+                        transactionId = UUID.randomUUID(),
                         title = "Home loan EMI",
                         amount = 25000.0,
                         currency = "INR",
@@ -216,6 +216,7 @@ private fun PreviewMonthlyBillsCard() {
                     ),
                     MonthlyBill(
                         ruleId = UUID.randomUUID(),
+                        transactionId = UUID.randomUUID(),
                         title = "Electricity",
                         amount = 1800.0,
                         currency = "INR",

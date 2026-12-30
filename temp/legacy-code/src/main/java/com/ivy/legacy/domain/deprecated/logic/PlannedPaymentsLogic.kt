@@ -3,6 +3,7 @@ package com.ivy.wallet.domain.deprecated.logic
 import com.ivy.base.legacy.Transaction
 import com.ivy.base.model.TransactionType
 import com.ivy.base.time.TimeProvider
+import java.time.Instant
 import com.ivy.data.db.dao.read.AccountDao
 import com.ivy.data.db.dao.read.PlannedPaymentRuleDao
 import com.ivy.data.db.dao.read.SettingsDao
@@ -162,6 +163,7 @@ class PlannedPaymentsLogic @Inject constructor(
         transaction: Transaction,
         syncTransaction: Boolean = true,
         skipTransaction: Boolean = false,
+        paidAt: Instant? = null,
         onUpdateUI: suspend (paidTransaction: Transaction) -> Unit
     ) {
         if (transaction.dueDate == null || transaction.dateTime != null) return
@@ -169,7 +171,7 @@ class PlannedPaymentsLogic @Inject constructor(
         val paidTransaction = transaction.copy(
             paidFor = transaction.dueDate,
             dueDate = null,
-            dateTime = timeProvider.utcNow(),
+            dateTime = paidAt ?: timeProvider.utcNow(),
             isSynced = false,
         )
 
@@ -324,5 +326,12 @@ class PlannedPaymentsLogic @Inject constructor(
         }
 
         onUpdateUI(paidTransactions)
+    }
+
+    suspend fun dueTransactionsFor(
+        range: com.ivy.legacy.data.model.FromToTimeRange
+    ): List<Transaction> = ioThread {
+        transactionDao.findAllDueToBetween(range.from(), range.to())
+            .map { it.toLegacyDomain() }
     }
 }

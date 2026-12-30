@@ -7,8 +7,8 @@ import com.ivy.home.customerjourney.CustomerJourneyCardModel
 import com.ivy.legacy.data.AppBaseData
 import com.ivy.legacy.data.BufferInfo
 import com.ivy.legacy.data.LegacyDueSection
-import com.ivy.wallet.domain.deprecated.logic.MonthlyBills
 import com.ivy.legacy.data.model.TimePeriod
+import com.ivy.piechart.CategoryAmount
 import com.ivy.wallet.domain.pure.data.IncomeExpensePair
 import kotlinx.collections.immutable.ImmutableList
 import java.math.BigDecimal
@@ -23,6 +23,7 @@ data class HomeState(
 
     val history: ImmutableList<TransactionHistoryItem>,
     val stats: IncomeExpensePair,
+    val expenseByCategory: ImmutableList<CategoryAmount>,
 
     val balance: BigDecimal,
 
@@ -36,6 +37,4 @@ data class HomeState(
     val hideIncome: Boolean,
     val expanded: Boolean,
     val shouldShowAccountSpecificColorInTransactions: Boolean,
-    val monthlyBills: MonthlyBills = MonthlyBills.Empty,
-    val monthlyBillsExpanded: Boolean = true
 )

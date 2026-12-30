@@ -5,9 +5,17 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -21,6 +29,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -47,24 +56,39 @@ import com.ivy.legacy.ivyWalletCtx
 import com.ivy.legacy.ui.component.transaction.TransactionsDividerLine
 import com.ivy.legacy.ui.component.transaction.transactions
 import com.ivy.legacy.utils.horizontalSwipeListener
+import com.ivy.legacy.utils.onScreenStart
 import com.ivy.legacy.utils.rememberSwipeListenerState
-import com.ivy.legacy.utils.verticalSwipeListener
 import com.ivy.navigation.IvyPreview
+import com.ivy.navigation.SettingsScreen
 import com.ivy.navigation.screenScopedViewModel
 import com.ivy.ui.R
+import com.ivy.piechart.CategoryAmount
+import com.ivy.piechart.PieChart
+import com.ivy.base.model.TransactionType
+import com.ivy.wallet.ui.theme.components.ItemIconM
+import com.ivy.wallet.ui.theme.components.ItemIconMDefaultIcon
+import com.ivy.wallet.ui.theme.components.CircleButtonFilled
+import com.ivy.wallet.ui.theme.findContrastTextColor
+import com.ivy.wallet.ui.theme.toComposeColor
+import com.ivy.wallet.ui.theme.Gray
+import com.ivy.legacy.utils.format
+import com.ivy.navigation.TransactionsScreen
+import com.ivy.navigation.navigation
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import com.ivy.design.l0_system.UI
+import com.ivy.design.l0_system.style
+import androidx.compose.foundation.layout.Column
 import com.ivy.ui.rememberScrollPositionListState
-import com.ivy.wallet.domain.data.IvyCurrency
 import com.ivy.wallet.domain.pure.data.IncomeExpensePair
-import com.ivy.wallet.ui.theme.modal.BufferModal
-import com.ivy.wallet.ui.theme.modal.BufferModalData
 import com.ivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.ivy.wallet.ui.theme.modal.ChoosePeriodModalData
-import com.ivy.wallet.ui.theme.modal.CurrencyModal
 import com.ivy.wallet.ui.theme.modal.DeleteModal
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.math.BigDecimal
-import com.ivy.wallet.domain.deprecated.logic.MonthlyBills
 import java.util.UUID
 
 @ExperimentalAnimationApi
@@ -73,6 +97,9 @@ import java.util.UUID
 fun BoxWithConstraintsScope.HomeTab() {
     val viewModel: HomeViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
+    onScreenStart {
+        viewModel.refresh()
+    }
 
     HomeUi(uiState, viewModel::onEvent)
 }
@@ -87,18 +114,19 @@ fun BoxWithConstraintsScope.HomeUi(
     modifier: Modifier = Modifier,
 ) {
     val ivyContext = ivyWalletCtx()
+    val nav = navigation()
+    val listState = rememberScrollPositionListState(
+        key = "home_lazy_column",
+        initialFirstVisibleItemIndex = ivyContext.transactionsListState
+            ?.firstVisibleItemIndex ?: 0,
+        initialFirstVisibleItemScrollOffset = ivyContext.transactionsListState
+            ?.firstVisibleItemScrollOffset ?: 0
+    )
 
-    var bufferModalData: BufferModalData? by remember { mutableStateOf(null) }
-    var currencyModalVisible by remember { mutableStateOf(false) }
     var choosePeriodModal: ChoosePeriodModalData? by remember {
         mutableStateOf(null)
     }
-    var moreMenuExpanded by remember { mutableStateOf(ivyContext.moreMenuExpanded) }
     var skipAllModalVisible by remember { mutableStateOf(false) }
-    val setMoreMenuExpanded = { expanded: Boolean ->
-        moreMenuExpanded = expanded
-        ivyContext.setMoreMenuExpanded(expanded)
-    }
 
     val baseCurrency = uiState.baseData.baseCurrency
 
@@ -106,13 +134,6 @@ fun BoxWithConstraintsScope.HomeUi(
         modifier = modifier
             .fillMaxSize()
             .systemBarsPadding()
-            .verticalSwipeListener(
-                sensitivity = Constants.SWIPE_DOWN_THRESHOLD_OPEN_MORE_MENU,
-                state = rememberSwipeListenerState(),
-                onSwipeDown = {
-                    setMoreMenuExpanded(true)
-                }
-            )
             .horizontalSwipeListener(
                 sensitivity = SWIPE_HORIZONTAL_THRESHOLD,
                 state = rememberSwipeListenerState(),
@@ -120,18 +141,10 @@ fun BoxWithConstraintsScope.HomeUi(
                     ivyContext.selectMainTab(MainTab.ACCOUNTS)
                 },
                 onSwipeRight = {
-                    ivyContext.selectMainTab(MainTab.ACCOUNTS)
+                    ivyContext.selectMainTab(MainTab.LOANS)
                 }
             )
     ) {
-        val listState = rememberScrollPositionListState(
-            key = "home_lazy_column",
-            initialFirstVisibleItemIndex = ivyContext.transactionsListState
-                ?.firstVisibleItemIndex ?: 0,
-            initialFirstVisibleItemScrollOffset = ivyContext.transactionsListState
-                ?.firstVisibleItemScrollOffset ?: 0
-        )
-
         HomeHeader(
             expanded = uiState.expanded,
             name = uiState.name,
@@ -166,9 +179,6 @@ fun BoxWithConstraintsScope.HomeUi(
                 onEvent(HomeEvent.SetExpanded(it))
             },
             balance = uiState.balance,
-            onOpenMoreMenu = {
-                setMoreMenuExpanded(true)
-            },
             onBalanceClick = {
                 onEvent(HomeEvent.BalanceClick)
             },
@@ -188,13 +198,10 @@ fun BoxWithConstraintsScope.HomeUi(
             overdue = uiState.overdue,
 
             stats = uiState.stats,
+            expenseByCategory = uiState.expenseByCategory,
             history = uiState.history,
 
             customerJourneyCards = uiState.customerJourneyCards,
-            monthlyBills = uiState.monthlyBills,
-            monthlyBillsExpanded = uiState.monthlyBillsExpanded,
-            onPayMonthlyBill = { onEvent(HomeEvent.PayMonthlyBill(it)) },
-            setMonthlyBillsExpanded = { onEvent(HomeEvent.SetMonthlyBillsExpanded(it)) },
             shouldShowAccountSpecificColorInTransactions = uiState.shouldShowAccountSpecificColorInTransactions,
 
             onPayOrGet = forward<Transaction>() then2 {
@@ -218,49 +225,17 @@ fun BoxWithConstraintsScope.HomeUi(
         )
     }
 
-    MoreMenu(
-        expanded = moreMenuExpanded,
-        theme = uiState.theme,
-        balance = uiState.balance.toDouble(),
-        currency = baseCurrency,
-        buffer = uiState.buffer.amount.toDouble(),
-        onSwitchTheme = {
-            onEvent(HomeEvent.SwitchTheme)
-        },
-        setExpanded = setMoreMenuExpanded,
-        onBufferClick = {
-            bufferModalData = BufferModalData(
-                balance = uiState.balance.toDouble(),
-                currency = baseCurrency,
-                buffer = uiState.buffer.amount.toDouble()
-            )
-        },
-        onCurrencyClick = {
-            currencyModalVisible = true
-        }
-    )
-
-    BufferModal(
-        modal = bufferModalData,
-        dismiss = {
-            bufferModalData = null
-        },
-        onBufferChanged = forward<Double>() then2 {
-            HomeEvent.SetBuffer(it)
-        } then2 onEvent
-    )
-
-    CurrencyModal(
-        title = stringResource(R.string.set_currency),
-        initialCurrency = IvyCurrency.fromCode(baseCurrency),
-        visible = currencyModalVisible,
-        dismiss = {
-            currencyModalVisible = false
-        },
-        onSetCurrency = forward<String>() then2 {
-            HomeEvent.SetCurrency(it)
-        } then2 onEvent
-    )
+    CircleButtonFilled(
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .statusBarsPadding()
+            .padding(top = 20.dp, end = 24.dp)
+            .testTag("home_settings_button"),
+        icon = R.drawable.home_more_menu_settings,
+        backgroundColor = UI.colors.medium,
+    ) {
+        nav.navigateTo(SettingsScreen)
+    }
 
     ChoosePeriodModal(
         modal = choosePeriodModal,
@@ -302,6 +277,7 @@ fun HomeLazyColumn(
     overdue: LegacyDueSection,
     balance: BigDecimal,
     stats: IncomeExpensePair,
+    expenseByCategory: ImmutableList<CategoryAmount>,
     history: ImmutableList<TransactionHistoryItem>,
 
     customerJourneyCards: ImmutableList<CustomerJourneyCardModel>,
@@ -309,7 +285,6 @@ fun HomeLazyColumn(
     setUpcomingExpanded: (Boolean) -> Unit,
     setOverdueExpanded: (Boolean) -> Unit,
 
-    onOpenMoreMenu: () -> Unit,
     onBalanceClick: () -> Unit,
 
     onPayOrGet: (Transaction) -> Unit,
@@ -319,10 +294,6 @@ fun HomeLazyColumn(
     onSkipTransaction: (Transaction) -> Unit,
     onSkipAllTransactions: (List<Transaction>) -> Unit,
     modifier: Modifier = Modifier,
-    monthlyBills: MonthlyBills = MonthlyBills.Empty,
-    monthlyBillsExpanded: Boolean = true,
-    onPayMonthlyBill: (UUID) -> Unit = {},
-    setMonthlyBillsExpanded: (Boolean) -> Unit = {},
 ) {
     val ivyContext = ivyWalletCtx()
 
@@ -359,7 +330,6 @@ fun HomeLazyColumn(
                 monthlyIncome = stats.income.toDouble(),
                 monthlyExpenses = stats.expense.toDouble(),
 
-                onOpenMoreMenu = onOpenMoreMenu,
                 onBalanceClick = onBalanceClick,
                 onHiddenBalanceClick = onHiddenBalanceClick,
                 percentExpanded = 1f,
@@ -381,35 +351,127 @@ fun HomeLazyColumn(
         }
 
         item {
-            MonthlyBillsCard(
-                monthlyBills = monthlyBills,
-                expanded = monthlyBillsExpanded,
-                onExpandedChange = setMonthlyBillsExpanded,
-                onPaid = onPayMonthlyBill
+            CategoryExpenseOverview(
+                categoryAmounts = expenseByCategory,
+                totalExpenses = expenseByCategory.sumOf { it.amount },
+                currency = baseData.baseCurrency,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryExpenseOverview(
+    categoryAmounts: ImmutableList<CategoryAmount>,
+    totalExpenses: Double,
+    currency: String,
+) {
+    val nav = navigation()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 120.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.expenses),
+            style = UI.typo.b1.style(fontWeight = FontWeight.ExtraBold)
+        )
+        Spacer(Modifier.height(16.dp))
+
+        if (categoryAmounts.isEmpty()) {
+            Text(
+                modifier = Modifier.padding(vertical = 32.dp),
+                text = "No expenses in this period",
+                style = UI.typo.b2.style(color = UI.colors.gray)
+            )
+            return
+        }
+
+        PieChart(
+            type = TransactionType.EXPENSE,
+            categoryAmounts = categoryAmounts,
+            selectedCategory = null,
+        ) { category ->
+            nav.navigateTo(
+                TransactionsScreen(
+                    accountId = null,
+                    categoryId = category?.id?.value,
+                    unspecifiedCategory = category == null,
+                )
             )
         }
 
-        transactions(
-            baseData = baseData,
-            upcoming = upcoming,
-            setUpcomingExpanded = setUpcomingExpanded,
-            overdue = overdue,
-            setOverdueExpanded = setOverdueExpanded,
-            history = history,
-            onPayOrGet = onPayOrGet,
-            emptyStateTitle = stringRes(R.string.no_transactions),
-            emptyStateText = stringRes(
-                R.string.no_transactions_description,
-                period.toDisplayLong(
-                    startDateOfMonth = ivyContext.startDayOfMonth,
-                    timeProvider = timeProvider,
-                    timeConverter = timeConverter,
-                    timeFormatter = timeFormatter,
+        Spacer(Modifier.height(24.dp))
+
+        categoryAmounts.forEach { item ->
+            CategoryExpenseRow(
+                item = item,
+                totalExpenses = totalExpenses,
+                currency = currency,
+            ) {
+                nav.navigateTo(
+                    TransactionsScreen(
+                        accountId = null,
+                        categoryId = item.category?.id?.value,
+                        unspecifiedCategory = item.isCategoryUnspecified,
+                    )
                 )
-            ),
-            shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
-            onSkipTransaction = onSkipTransaction,
-            onSkipAllTransactions = onSkipAllTransactions
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun CategoryExpenseRow(
+    item: CategoryAmount,
+    totalExpenses: Double,
+    currency: String,
+    onClick: () -> Unit,
+) {
+    val categoryColor = item.category?.color?.value?.toComposeColor() ?: Gray
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(UI.shapes.r3)
+            .background(UI.colors.medium, UI.shapes.r3)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ItemIconM(
+            modifier = Modifier.background(categoryColor, CircleShape),
+            iconName = item.category?.icon?.id,
+            tint = findContrastTextColor(categoryColor),
+            Default = {
+                ItemIconMDefaultIcon(
+                    modifier = Modifier.background(categoryColor, CircleShape),
+                    iconName = item.category?.icon?.id,
+                    defaultIcon = R.drawable.ic_custom_category_m,
+                    tint = findContrastTextColor(categoryColor),
+                )
+            }
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = item.category?.name?.value ?: stringResource(R.string.unspecified),
+                style = UI.typo.b2.style(fontWeight = FontWeight.Bold)
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (totalExpenses > 0) {
+                    stringResource(R.string.percent, ((item.amount / totalExpenses) * 100).format(1))
+                } else {
+                    stringResource(R.string.percent, "0")
+                },
+                style = UI.typo.c.style(color = UI.colors.gray)
+            )
+        }
+        Text(
+            text = "${item.amount.format(currency)} $currency",
+            style = UI.typo.nB2.style(fontWeight = FontWeight.ExtraBold)
         )
     }
 }
@@ -437,6 +499,7 @@ private fun BoxWithConstraintsScope.PreviewHomeTab(isDark: Boolean = false) {
                 customerJourneyCards = persistentListOf(),
                 history = persistentListOf(),
                 stats = IncomeExpensePair.zero(),
+                expenseByCategory = persistentListOf(),
                 upcoming = LegacyDueSection(
                     trns = persistentListOf(),
                     stats = IncomeExpensePair.zero(),

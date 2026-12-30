@@ -1,7 +1,6 @@
 package com.ivy.home
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +23,7 @@ import com.ivy.legacy.IvyWalletCtx
 import com.ivy.legacy.data.AppBaseData
 import com.ivy.legacy.data.BufferInfo
 import com.ivy.legacy.data.LegacyDueSection
+import com.ivy.legacy.data.model.FromToTimeRange
 import com.ivy.legacy.data.model.MainTab
 import com.ivy.legacy.data.model.TimePeriod
 import com.ivy.legacy.data.model.toUTCCloseTimeRange
@@ -35,8 +35,12 @@ import com.ivy.legacy.domain.action.viewmodel.home.ShouldHideIncomeAct
 import com.ivy.legacy.utils.dateNowUTC
 import com.ivy.legacy.utils.ioThread
 import com.ivy.navigation.BalanceScreen
+import com.ivy.navigation.EditTransactionScreen
 import com.ivy.navigation.MainScreen
 import com.ivy.navigation.Navigation
+import com.ivy.piechart.CategoryAmount
+import com.ivy.piechart.action.PieChartAct
+import com.ivy.base.model.TransactionType
 import com.ivy.ui.ComposeViewModel
 import com.ivy.wallet.domain.action.account.AccountsAct
 import com.ivy.wallet.domain.action.global.StartDayOfMonthAct
@@ -51,7 +55,6 @@ import com.ivy.wallet.domain.action.viewmodel.home.UpdateAccCacheAct
 import com.ivy.wallet.domain.action.viewmodel.home.UpdateCategoriesCacheAct
 import com.ivy.wallet.domain.action.wallet.CalcIncomeExpenseAct
 import com.ivy.wallet.domain.action.wallet.CalcWalletBalanceAct
-import com.ivy.wallet.domain.deprecated.logic.MonthlyBills
 import com.ivy.wallet.domain.deprecated.logic.MonthlyBillsLogic
 import com.ivy.wallet.domain.deprecated.logic.PlannedPaymentsLogic
 import com.ivy.wallet.domain.pure.data.ClosedTimeRange
@@ -94,7 +97,8 @@ class HomeViewModel @Inject constructor(
     private val transactionMapper: TransactionMapper,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
-    private val features: Features
+    private val features: Features,
+    private val pieChartAct: PieChartAct
 ) : ComposeViewModel<HomeState, HomeEvent>() {
     private var currentTheme by mutableStateOf(Theme.AUTO)
     private var name by mutableStateOf("")
@@ -108,6 +112,7 @@ class HomeViewModel @Inject constructor(
     )
     private var history by mutableStateOf<ImmutableList<TransactionHistoryItem>>(persistentListOf())
     private var stats by mutableStateOf(IncomeExpensePair.zero())
+    private var expenseByCategory by mutableStateOf<ImmutableList<CategoryAmount>>(persistentListOf())
     private var balance by mutableStateOf(BigDecimal.ZERO)
     private var buffer by mutableStateOf(
         BufferInfo(
@@ -131,18 +136,12 @@ class HomeViewModel @Inject constructor(
     )
     private var customerJourneyCards by
     mutableStateOf<ImmutableList<CustomerJourneyCardModel>>(persistentListOf())
-    private var monthlyBills by mutableStateOf(MonthlyBills.Empty)
-    private var monthlyBillsExpanded by mutableStateOf(true)
     private var hideBalance by mutableStateOf(false)
     private var hideIncome by mutableStateOf(false)
     private var expanded by mutableStateOf(true)
 
     @Composable
     override fun uiState(): HomeState {
-        LaunchedEffect(Unit) {
-            start()
-        }
-
         return HomeState(
             theme = getTheme(),
             name = getName(),
@@ -150,13 +149,12 @@ class HomeViewModel @Inject constructor(
             baseData = getBaseData(),
             history = getHistory(),
             stats = getStats(),
+            expenseByCategory = expenseByCategory,
             balance = getBalance(),
             buffer = getBuffer(),
             upcoming = getUpcoming(),
             overdue = getOverdue(),
             customerJourneyCards = getCustomerJourneyCards(),
-            monthlyBills = monthlyBills,
-            monthlyBillsExpanded = monthlyBillsExpanded,
             hideBalance = getHideBalance(),
             expanded = getExpanded(),
             hideIncome = getHideIncome(),
@@ -255,11 +253,8 @@ class HomeViewModel @Inject constructor(
                 is HomeEvent.SetOverdueExpanded -> setOverdueExpanded(event.expanded)
                 is HomeEvent.SetBuffer -> setBuffer(event.buffer)
                 is HomeEvent.SetCurrency -> setCurrency(event.currency).fixUnit()
-                HomeEvent.SwitchTheme -> switchTheme()
                 is HomeEvent.DismissCustomerJourneyCard -> dismissCustomerJourneyCard(event.card)
                 is HomeEvent.SetExpanded -> setExpanded(event.expanded)
-                is HomeEvent.PayMonthlyBill -> payMonthlyBill(event.ruleId)
-                is HomeEvent.SetMonthlyBillsExpanded -> monthlyBillsExpanded = event.expanded
             }
         }
     }
@@ -280,8 +275,14 @@ class HomeViewModel @Inject constructor(
         } thenInvokeAfter ::reload
     }
 
+    fun refresh() {
+        viewModelScope.launch {
+            start()
+        }
+    }
+
     // -----------------------------------------------------------------------------------
-    private suspend fun reload(
+    internal suspend fun reload(
         timePeriod: TimePeriod = ivyContext.selectedPeriod
     ) = suspend {
         val settings = settingsAct(Unit)
@@ -307,7 +308,7 @@ class HomeViewModel @Inject constructor(
         )
     } then ::loadAppBaseData then ::loadIncomeExpenseBalance then
             ::loadBuffer then ::loadTrnHistory then
-            ::loadDueTrns then ::loadCustomerJourney thenInvokeAfter ::loadMonthlyBills
+            ::loadDueTrns thenInvokeAfter ::loadCustomerJourney
 
     private suspend fun loadAppBaseData(
         input: Pair<Settings, ClosedTimeRange>
@@ -349,8 +350,51 @@ class HomeViewModel @Inject constructor(
 
         balance = balanceAmount
         stats = incomeExpense
+        expenseByCategory = loadExpenseByCategory(
+            settings.baseCurrency,
+            period.toRange(ivyContext.startDayOfMonth, timeConverter, timeProvider)
+        )
 
         return Triple(settings, timeRange, balanceAmount)
+    }
+
+    internal suspend fun loadExpenseByCategory(
+        baseCurrency: String,
+        range: FromToTimeRange,
+    ): ImmutableList<CategoryAmount> = ioThread {
+        val actual = pieChartAct(
+            PieChartAct.Input(
+                baseCurrency = baseCurrency,
+                range = range,
+                type = TransactionType.EXPENSE,
+                accountIdFilterList = persistentListOf(),
+            )
+        ).categoryAmounts
+        val plannedTransactions = plannedPaymentsLogic.dueTransactionsFor(range)
+            .toImmutableList()
+        val planned = if (plannedTransactions.isEmpty()) {
+            persistentListOf()
+        } else {
+            pieChartAct(
+                PieChartAct.Input(
+                    baseCurrency = baseCurrency,
+                    range = range,
+                    type = TransactionType.EXPENSE,
+                    accountIdFilterList = persistentListOf(),
+                    existingTransactions = plannedTransactions,
+                )
+            ).categoryAmounts
+        }
+
+        (actual + planned)
+            .groupBy { it.category?.id?.value }
+            .map { (_, amounts) ->
+                amounts.first().copy(
+                    amount = amounts.sumOf { it.amount },
+                )
+            }
+            .sortedByDescending { it.amount }
+            .toImmutableList()
     }
 
     private suspend fun loadBuffer(
@@ -420,14 +464,6 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private suspend fun loadMonthlyBills(unit: Unit) {
-        monthlyBills = monthlyBillsLogic.load()
-    }
-
-    private suspend fun payMonthlyBill(ruleId: UUID) {
-        monthlyBillsLogic.markPaid(ruleId)
-        reload()
-    }
 // -----------------------------------------------------------------
 
     private fun setUpcomingExpanded(expanded: Boolean) {
@@ -466,16 +502,6 @@ class HomeViewModel @Inject constructor(
         delay(5000)
 
         hideIncome = true
-    }
-
-    private fun switchTheme() {
-        viewModelScope.launch {
-            settingsAct.getSettingsWithNextTheme().run {
-                updateSettingsAct(this)
-                ivyContext.switchTheme(this.theme)
-                currentTheme = this.theme
-            }
-        }
     }
 
     private fun setBuffer(newBuffer: Double) {
@@ -547,6 +573,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun setPeriod(period: TimePeriod) {
+        ivyContext.updateSelectedPeriodInMemory(period)
         reload(period)
     }
 

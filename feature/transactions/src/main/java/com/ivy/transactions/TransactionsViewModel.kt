@@ -108,6 +108,7 @@ class TransactionsViewModel @Inject constructor(
     private val balanceBaseCurrency = mutableStateOf<Double?>(null)
     private val income = mutableDoubleStateOf(0.0)
     private val expenses = mutableDoubleStateOf(0.0)
+    private val categorySpending = mutableStateOf<ImmutableList<DailyCategorySpending>>(persistentListOf())
 
     // Upcoming
     private val upcoming = mutableStateOf<ImmutableList<Transaction>>(persistentListOf())
@@ -164,7 +165,8 @@ class TransactionsViewModel @Inject constructor(
             skipAllModalVisible = getSkipAllModalVisible(),
             deleteModal1Visible = getDeleteModal1Visible(),
             choosePeriodModal = getChoosePeriodModal(),
-            showAccountColorsInTransactions = getShouldShowAccountSpecificColorInTransactions()
+            showAccountColorsInTransactions = getShouldShowAccountSpecificColorInTransactions(),
+            categorySpending = categorySpending.value,
         )
     }
 
@@ -671,6 +673,7 @@ class TransactionsViewModel @Inject constructor(
     private fun reset() {
         account.value = null
         category.value = null
+        categorySpending.value = persistentListOf()
     }
 
     private fun setUpcomingExpanded(expanded: Boolean) {
@@ -882,6 +885,31 @@ class TransactionsViewModel @Inject constructor(
                 }
 
                 else -> error("no id provided")
+            }
+            if (screen.accountId == null && (screen.categoryId != null || screen.unspecifiedCategory == true)) {
+                categorySpending.value = ioThread {
+                    history.value.filterIsInstance<Transaction>()
+                        .filter {
+                            it.type == TransactionType.EXPENSE && it.dateTime != null &&
+                                !it.isDeleted && !it.excludeFromReports
+                        }
+                        .distinctBy { it.id }
+                        .groupBy { with(timeConverter) { requireNotNull(it.dateTime).toLocalDate() } }
+                        .map { (date, transactions) ->
+                            DailyCategorySpending(
+                                date = date,
+                                amount = calcTrnsIncomeExpenseAct(
+                                    LegacyCalcTrnsIncomeExpenseAct.Input(
+                                        transactions = transactions,
+                                        accounts = accounts.value,
+                                        baseCurrency = baseCurrency.value,
+                                    )
+                                ).expense,
+                            )
+                        }
+                        .sortedBy { it.date }
+                        .toImmutableList()
+                }
             }
         }
     }

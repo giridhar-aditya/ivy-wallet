@@ -44,6 +44,7 @@ import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.datamodel.Loan
 import com.ivy.legacy.humanReadableType
 import com.ivy.legacy.ivyWalletCtx
+import com.ivy.legacy.data.model.MainTab
 import com.ivy.legacy.utils.getDefaultFIATCurrency
 import com.ivy.legacy.utils.horizontalSwipeListener
 import com.ivy.legacy.utils.rememberSwipeListenerState
@@ -91,9 +92,9 @@ fun BoxWithConstraintsScope.LoansTab() {
     val state = viewModel.uiState()
     val ivyContext = ivyWalletCtx()
 
-    // Wait for the accounts so the modal opens with the default account preselected
+    // Open with the selected account when available; the modal can create one otherwise.
     LaunchedEffect(ivyContext.addLoanRequested, state.accounts) {
-        if (ivyContext.addLoanRequested && state.accounts.isNotEmpty()) {
+        if (ivyContext.addLoanRequested) {
             ivyContext.addLoanRequested = false
             viewModel.onEvent(LoanScreenEvent.OnAddLoan)
         }
@@ -116,25 +117,29 @@ private fun BoxWithConstraintsScope.UI(
     embedded: Boolean = false
 ) {
     val nav = navigation()
+    val ivyContext = ivyWalletCtx()
+    val mainTabSwipeState = rememberSwipeListenerState()
     Column(
         modifier = Modifier
             .fillMaxSize()
             .systemBarsPadding()
-            .horizontalSwipeListener(
-                sensitivity = SWIPE_HORIZONTAL_THRESHOLD,
-                state = rememberSwipeListenerState(),
-                onSwipeLeft = {
-                    onEventHandler.invoke(LoanScreenEvent.OnTabChanged(LoanTab.COMPLETED))
-                },
-                onSwipeRight = {
-                    onEventHandler.invoke(LoanScreenEvent.OnTabChanged(LoanTab.PENDING))
-                }
-            )
+            .thenIf(embedded) {
+                horizontalSwipeListener(
+                    sensitivity = SWIPE_HORIZONTAL_THRESHOLD,
+                    state = mainTabSwipeState,
+                    onSwipeLeft = {
+                        ivyContext.selectMainTab(MainTab.HOME)
+                    },
+                    onSwipeRight = {
+                        ivyContext.selectMainTab(MainTab.ACCOUNTS)
+                    }
+                )
+            }
     ) {
         Spacer(Modifier.height(32.dp))
 
         Toolbar(
-            title = stringResource(if (embedded) R.string.lent_borrowed else R.string.loans),
+            title = stringResource(R.string.loans),
             showDismiss = !embedded,
             onDismiss = { nav.back() },
             setReorderModalVisible = { onEventHandler.invoke(LoanScreenEvent.OnReOrderModalShow(show = it)) },
@@ -167,7 +172,10 @@ private fun BoxWithConstraintsScope.UI(
             state.completedLoans
         }
 
-        LazyColumn(state = scrollState) {
+        LazyColumn(
+            state = scrollState,
+            modifier = Modifier.weight(1f)
+        ) {
             items(loans) { item ->
                 Spacer(Modifier.height(16.dp))
 
@@ -183,7 +191,6 @@ private fun BoxWithConstraintsScope.UI(
             }
 
             item {
-                Spacer(Modifier.height(150.dp)) // scroll hack
             }
         }
 
@@ -596,7 +603,7 @@ private fun Preview(theme: Theme = Theme.LIGHT) {
     IvyWalletPreview(theme) {
         UI(
             state = state
-        ) {}
+        )
     }
 }
 

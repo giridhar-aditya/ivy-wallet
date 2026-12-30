@@ -52,6 +52,7 @@ class EditPlannedViewModel @Inject constructor(
     private val plannedPaymentRuleDao: PlannedPaymentRuleDao,
     private val plannedPaymentsGenerator: PlannedPaymentsGenerator,
     private val categoryCreator: CategoryCreator,
+    private val categoryResolver: PlannedPaymentCategoryResolver,
     private val accountCreator: AccountCreator,
     private val accountsAct: AccountsAct,
     private val plannedPaymentRuleWriter: WritePlannedPaymentRuleDao,
@@ -426,6 +427,7 @@ class EditPlannedViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 ioThread {
+                    category = categoryResolver.resolve(title, current = category, createIfMissing = closeScreen)
                     loadedRule = loadedRule().copy(
                         type = transactionType ?: error("no transaction type"),
                         startDate = with(timeConverter) { startDate?.toUTC() }

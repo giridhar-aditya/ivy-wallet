@@ -13,6 +13,8 @@ import com.ivy.legacy.utils.asLiveData
 import com.ivy.navigation.MainScreen
 import com.ivy.navigation.Navigation
 import com.ivy.wallet.domain.deprecated.logic.model.CreateAccountData
+import com.ivy.wallet.domain.deprecated.logic.model.CreateCategoryData
+import com.ivy.wallet.domain.deprecated.logic.CategoryCreator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -24,6 +26,7 @@ class MainViewModel @Inject constructor(
     private val accountCreator: AccountCreator,
     private val sharedPrefs: SharedPrefs,
     private val currencyRepository: CurrencyRepository,
+    private val categoryCreator: CategoryCreator,
 ) : ViewModel() {
 
     private val _currency = MutableLiveData<String>()
@@ -31,7 +34,7 @@ class MainViewModel @Inject constructor(
 
     fun start(screen: MainScreen) {
         nav.onBackPressed[screen] = {
-            if (ivyContext.mainTab == MainTab.ACCOUNTS) {
+            if (ivyContext.mainTab != MainTab.HOME) {
                 ivyContext.selectMainTab(MainTab.HOME)
                 true
             } else {
@@ -63,6 +66,14 @@ class MainViewModel @Inject constructor(
 
             accountCreator.createAccount(data) {}
 
+            TestIdlingResource.decrement()
+        }
+    }
+
+    fun createCategory(data: CreateCategoryData) {
+        viewModelScope.launch {
+            TestIdlingResource.increment()
+            categoryCreator.createCategory(data) {}
             TestIdlingResource.decrement()
         }
     }

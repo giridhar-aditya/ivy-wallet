@@ -26,6 +26,8 @@ import com.ivy.navigation.navigation
 import com.ivy.wallet.domain.deprecated.logic.model.CreateAccountData
 import com.ivy.wallet.ui.theme.modal.edit.AccountModal
 import com.ivy.wallet.ui.theme.modal.edit.AccountModalData
+import com.ivy.wallet.ui.theme.modal.edit.CategoryModal
+import com.ivy.wallet.ui.theme.modal.edit.CategoryModalData
 
 @ExperimentalAnimationApi
 @ExperimentalFoundationApi
@@ -46,6 +48,7 @@ fun BoxWithConstraintsScope.MainScreen(screen: MainScreen) {
         baseCurrency = currency,
         selectTab = viewModel::selectTab,
         onCreateAccount = viewModel::createAccount,
+        onCreateCategory = viewModel::createCategory,
         onAddLoan = {
             ivyContext.addLoanRequested = true
             viewModel.selectTab(MainTab.LOANS)
@@ -64,6 +67,7 @@ private fun BoxWithConstraintsScope.UI(
 
     selectTab: (MainTab) -> Unit,
     onCreateAccount: (CreateAccountData) -> Unit,
+    onCreateCategory: (com.ivy.wallet.domain.deprecated.logic.model.CreateCategoryData) -> Unit,
     onAddLoan: () -> Unit,
 ) {
     when (tab) {
@@ -73,6 +77,7 @@ private fun BoxWithConstraintsScope.UI(
     }
 
     var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
+    var categoryModalData: CategoryModalData? by remember { mutableStateOf(null) }
 
     val nav = navigation()
     BottomBar(
@@ -104,6 +109,9 @@ private fun BoxWithConstraintsScope.UI(
             )
         },
         onAddLoan = onAddLoan,
+        onAddCategory = {
+            categoryModalData = CategoryModalData(category = null)
+        },
 
         onAddPlannedPayment = {
             nav.navigateTo(
@@ -131,6 +139,13 @@ private fun BoxWithConstraintsScope.UI(
             accountModalData = null
         }
     )
+
+    CategoryModal(
+        modal = categoryModalData,
+        onCreateCategory = onCreateCategory,
+        onEditCategory = { },
+        dismiss = { categoryModalData = null }
+    )
 }
 
 @ExperimentalAnimationApi
@@ -145,6 +160,7 @@ private fun PreviewMainScreen() {
             baseCurrency = "BGN",
             selectTab = {},
             onCreateAccount = { },
+            onCreateCategory = { },
             onAddLoan = { }
         )
     }

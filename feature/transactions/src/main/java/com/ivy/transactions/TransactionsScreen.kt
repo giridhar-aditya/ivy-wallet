@@ -202,7 +202,8 @@ fun BoxWithConstraintsScope.TransactionsScreen(screen: TransactionsScreen) {
         onChoosePeriodModal = {
             viewModel.onEvent(TransactionsEvent.OnChoosePeriodModalData(it))
         },
-        choosePeriodModal = uiState.choosePeriodModal
+        choosePeriodModal = uiState.choosePeriodModal,
+        categorySpending = uiState.categorySpending,
     )
 }
 
@@ -261,12 +262,14 @@ private fun BoxWithConstraintsScope.UI(
     onSkipTransaction: (Transaction) -> Unit = {},
     onSkipAllTransactions: (List<Transaction>) -> Unit = {},
     onChoosePeriodModal: (ChoosePeriodModalData?) -> Unit,
+    categorySpending: ImmutableList<DailyCategorySpending> = persistentListOf(),
 ) {
     val ivyContext = ivyWalletCtx()
     val itemColor = (account?.color ?: category?.color?.value)?.toComposeColor() ?: Gray
 
     var categoryModalData: CategoryModalData? by remember { mutableStateOf(null) }
     var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
+    var spendingGrouping by remember { mutableStateOf(SpendingGrouping.DAY) }
 
     val swipeListenerState = rememberSwipeListenerState()
     Column(
@@ -294,6 +297,14 @@ private fun BoxWithConstraintsScope.UI(
         val timeProvider = LocalTimeProvider.current
         val timeConverter = LocalTimeConverter.current
         val timeFormatter = LocalTimeFormatter.current
+        val range = period.toRange(ivyContext.startDayOfMonth, timeConverter, timeProvider)
+        val rangeTo = with(timeConverter) { range.to?.toLocalDate() }
+        val from = with(timeConverter) { range.from?.toLocalDate() }
+            ?: categorySpending.minOfOrNull { it.date } ?: rangeTo ?: timeProvider.localDateNow()
+        val to = rangeTo ?: maxOf(categorySpending.maxOfOrNull { it.date } ?: from, from)
+        val spendingBuckets = remember(categorySpending, spendingGrouping, from, to) {
+            categorySpendingBuckets(categorySpending, spendingGrouping, from, to)
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -381,6 +392,18 @@ private fun BoxWithConstraintsScope.UI(
                 onNextMonth = onNextMonth,
                 onChoosePeriodModal = onChoosePeriodModal
             )
+
+            if (screen.accountId == null && (screen.categoryId != null || screen.unspecifiedCategory == true)) {
+                item {
+                    CategorySpendingReport(
+                        buckets = spendingBuckets,
+                        grouping = spendingGrouping,
+                        onGroupingChange = { spendingGrouping = it },
+                        currency = baseCurrency,
+                        color = itemColor,
+                    )
+                }
+            }
 
             transactions(
                 baseData = AppBaseData(

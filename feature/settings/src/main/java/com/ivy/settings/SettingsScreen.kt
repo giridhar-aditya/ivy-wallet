@@ -44,9 +44,7 @@ import com.ivy.design.utils.thenIf
 import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.rootScreen
 import com.ivy.legacy.utils.drawColoredShadow
-import com.ivy.navigation.AttributionsScreen
 import com.ivy.navigation.ExchangeRatesScreen
-import com.ivy.navigation.FeaturesScreen
 import com.ivy.navigation.ImportScreen
 import com.ivy.navigation.navigation
 import com.ivy.navigation.screenScopedViewModel
@@ -76,10 +74,6 @@ fun BoxWithConstraintsScope.SettingsScreen() {
 
     UI(
         currencyCode = uiState.currencyCode,
-        theme = uiState.currentTheme,
-        onSwitchTheme = {
-            viewModel.onEvent(SettingsEvent.SwitchTheme)
-        },
         lockApp = uiState.lockApp,
         showNotifications = uiState.showNotifications,
         hideCurrentBalance = uiState.hideCurrentBalance,
@@ -136,8 +130,6 @@ fun BoxWithConstraintsScope.SettingsScreen() {
 @Suppress("LongMethod")
 private fun BoxWithConstraintsScope.UI(
     currencyCode: String,
-    theme: Theme,
-    onSwitchTheme: () -> Unit,
     lockApp: Boolean,
     nameLocalAccount: String?,
     languageOptionVisible: Boolean,
@@ -180,20 +172,7 @@ private fun BoxWithConstraintsScope.UI(
         stickyHeader {
             IvyToolbar(
                 onBack = { nav.onBackPressed() },
-            ) {
-                Spacer(Modifier.weight(1f))
-
-                val rootScreen = rootScreen()
-                Text(
-                    text = "${rootScreen.buildVersionName} (${rootScreen.buildVersionCode})",
-                    style = UI.typo.nC.style(
-                        color = UI.colors.gray,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-
-                Spacer(Modifier.width(32.dp))
-            }
+            )
             // onboarding toolbar include paddingBottom 16.dp
         }
 
@@ -265,25 +244,6 @@ private fun BoxWithConstraintsScope.UI(
             SettingsSectionDivider(text = stringResource(R.string.app_settings))
 
             Spacer(Modifier.height(16.dp))
-
-            AppThemeButton(
-                icon = when (theme) {
-                    Theme.LIGHT -> R.drawable.home_more_menu_light_mode
-                    Theme.DARK -> R.drawable.home_more_menu_dark_mode
-                    Theme.AMOLED_DARK -> R.drawable.home_more_menu_amoled_dark_mode
-                    Theme.AUTO -> R.drawable.home_more_menu_auto_mode
-                },
-                label = when (theme) {
-                    Theme.LIGHT -> stringResource(R.string.light_mode)
-                    Theme.DARK -> stringResource(R.string.dark_mode)
-                    Theme.AMOLED_DARK -> stringResource(R.string.amoled_mode)
-                    Theme.AUTO -> stringResource(R.string.auto_mode)
-                }
-            ) {
-                onSwitchTheme()
-            }
-
-            Spacer(Modifier.height(12.dp))
 
             val nav = navigation()
 //            SettingsDefaultButton(
@@ -371,11 +331,6 @@ private fun BoxWithConstraintsScope.UI(
                 chooseStartDateOfMonthVisible = true
             }
 
-            Spacer(Modifier.height(12.dp))
-
-            CustomFeatures(
-                onClick = { nav.navigateTo(FeaturesScreen) }
-            )
         }
 
 //        item {
@@ -391,14 +346,6 @@ private fun BoxWithConstraintsScope.UI(
 //                nav.navigateTo(ExperimentalScreen)
 //            }
 //        }
-
-        item {
-            SettingsSectionDivider(text = stringResource(R.string.product))
-
-            Spacer(Modifier.height(12.dp))
-
-            Attributions()
-        }
 
         item {
             SettingsSectionDivider(
@@ -548,65 +495,6 @@ private fun StartDateOfMonth(
 
         Spacer(Modifier.width(32.dp))
     }
-}
-
-@Composable
-private fun CustomFeatures(
-    onClick: () -> Unit
-) {
-    SettingsButtonRow(
-        onClick = onClick
-    ) {
-        Spacer(Modifier.width(12.dp))
-
-        IvyIconScaled(
-            icon = R.drawable.ic_custom_programming_m,
-            tint = UI.colors.pureInverse,
-            iconScale = IconScale.M,
-            padding = 0.dp
-        )
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        Text(
-            modifier = Modifier.padding(vertical = 20.dp),
-            text = stringResource(R.string.advanced_features),
-            style = UI.typo.b2.style(
-                color = UI.colors.pureInverse,
-                fontWeight = FontWeight.Bold
-            )
-        )
-    }
-}
-
-@Composable
-private fun Attributions() {
-    val nav = navigation()
-
-    SettingsDefaultButton(
-        icon = R.drawable.ic_vue_location_global,
-        text = stringResource(R.string.attributions),
-        iconPadding = 6.dp
-    ) {
-        nav.navigateTo(AttributionsScreen)
-    }
-}
-
-@Composable
-private fun AppThemeButton(
-    @DrawableRes icon: Int,
-    label: String,
-    onClick: () -> Unit
-) {
-    SettingsPrimaryButton(
-        icon = icon,
-        text = label,
-        backgroundGradient = Gradient.solid(UI.colors.medium),
-        textColor = UI.colors.pureInverse,
-        iconPadding = 6.dp,
-        description = stringResource(R.string.tap_to_switch_theme),
-        onClick = onClick
-    )
 }
 
 @Composable
@@ -976,8 +864,6 @@ private fun Preview(theme: Theme = Theme.LIGHT) {
     IvyWalletPreview(theme) {
         UI(
             nameLocalAccount = null,
-            theme = Theme.AUTO,
-            onSwitchTheme = {},
             lockApp = false,
             currencyCode = "BGN",
             onSetCurrency = {},

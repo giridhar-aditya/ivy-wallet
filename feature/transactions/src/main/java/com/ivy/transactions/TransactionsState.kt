@@ -37,5 +37,6 @@ data class TransactionsState(
     val skipAllModalVisible: Boolean,
     val deleteModal1Visible: Boolean,
     val choosePeriodModal: ChoosePeriodModalData?,
-    val showAccountColorsInTransactions: Boolean
+    val showAccountColorsInTransactions: Boolean,
+    val categorySpending: ImmutableList<DailyCategorySpending> = kotlinx.collections.immutable.persistentListOf(),
 )
