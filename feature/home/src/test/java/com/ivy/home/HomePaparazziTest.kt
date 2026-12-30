@@ -29,13 +29,14 @@ class HomePaparazziTest(
         snapshot(theme) {
             IvyWalletPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
                 HomeHeader(
-                    expanded = true,
+                    percentExpanded = 1f,
                     name = "Alexandria Catherine Montgomery Wellington",
                     period = TimePeriod(),
                     currency = "INR",
                     balance = 1000.0,
                     hideBalance = false,
                     onShowMonthModal = {},
+                    onSettingsClick = {},
                     onBalanceClick = {},
                     onHiddenBalanceClick = {},
                     onSelectNextMonth = {},

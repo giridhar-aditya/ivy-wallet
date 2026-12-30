@@ -2,12 +2,11 @@ package com.ivy.home
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -15,21 +14,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ivy.base.model.TransactionType
 import com.ivy.design.api.LocalTimeConverter
@@ -48,7 +47,6 @@ import com.ivy.legacy.utils.horizontalSwipeListener
 import com.ivy.legacy.utils.isNotNullOrBlank
 import com.ivy.legacy.utils.rememberInteractionSource
 import com.ivy.legacy.utils.rememberSwipeListenerState
-import com.ivy.legacy.utils.springSmooth
 import com.ivy.navigation.PieChartStatisticScreen
 import com.ivy.navigation.navigation
 import com.ivy.ui.R
@@ -59,20 +57,21 @@ import com.ivy.wallet.ui.theme.Green
 import com.ivy.wallet.ui.theme.White
 import com.ivy.wallet.ui.theme.components.BalanceRow
 import com.ivy.wallet.ui.theme.components.BalanceRowMini
+import com.ivy.wallet.ui.theme.components.CircleButtonFilled
 import com.ivy.wallet.ui.theme.components.IvyIcon
-import com.ivy.wallet.ui.theme.components.IvyOutlinedButton
 import com.ivy.wallet.ui.theme.wallet.AmountCurrencyB1
 import kotlin.math.absoluteValue
 
 @ExperimentalAnimationApi
 @Composable
 internal fun HomeHeader(
-    expanded: Boolean,
+    percentExpanded: Float,
     name: String,
     period: TimePeriod,
     currency: String,
     balance: Double,
     onShowMonthModal: () -> Unit,
+    onSettingsClick: () -> Unit,
     onBalanceClick: () -> Unit,
     onSelectNextMonth: () -> Unit,
     hideBalance: Boolean,
@@ -80,12 +79,6 @@ internal fun HomeHeader(
     onSelectPreviousMonth: () -> Unit,
 ) {
     Column {
-        val percentExpanded by animateFloatAsState(
-            targetValue = if (expanded) 1f else 0f,
-            animationSpec = springSmooth(),
-            label = "Home Header Expand Collapse"
-        )
-
         Spacer(Modifier.height(20.dp))
 
         HeaderStickyRow(
@@ -97,6 +90,7 @@ internal fun HomeHeader(
             hideBalance = hideBalance,
 
             onShowMonthModal = onShowMonthModal,
+            onSettingsClick = onSettingsClick,
             onBalanceClick = onBalanceClick,
             onHiddenBalanceClick = onHiddenBalanceClick,
             onSelectNextMonth = onSelectNextMonth,
@@ -122,6 +116,7 @@ private fun HeaderStickyRow(
     currency: String,
     balance: Double,
     onShowMonthModal: () -> Unit,
+    onSettingsClick: () -> Unit,
     onBalanceClick: () -> Unit,
     onSelectNextMonth: () -> Unit,
     hideBalance: Boolean,
@@ -143,93 +138,76 @@ private fun HeaderStickyRow(
         timeProvider = LocalTimeProvider.current,
         timeFormatter = LocalTimeFormatter.current,
     )
-    val textMeasurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val PeriodButton: @Composable () -> Unit = {
-        IvyOutlinedButton(
-            modifier = Modifier.horizontalSwipeListener(
-                sensitivity = 75,
-                state = rememberSwipeListenerState(),
-                onSwipeLeft = { onSelectNextMonth() },
-                onSwipeRight = { onSelectPreviousMonth() },
-            ),
-            iconStart = R.drawable.ic_calendar,
-            text = periodLabel,
-            minWidth = 130.dp,
-        ) {
-            onShowMonthModal()
-        }
-    }
-    BoxWithConstraints(
+    val hapticFeedback = LocalHapticFeedback.current
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val calendarWidth = maxOf(
-            with(density) { 130.dp.toPx() },
-            textMeasurer.measure(
-                text = periodLabel,
-                style = UI.typo.b2.style(fontWeight = FontWeight.Bold),
-                softWrap = false,
-            ).size.width + with(density) { 64.dp.toPx() },
-        )
-        val compactGreetingWidth = constraints.maxWidth -
-            calendarWidth - with(density) { 60.dp.toPx() }
-        val stacked = percentExpanded >= 0.5f && textMeasurer.measure(
-            text = greeting,
-            style = greetingStyle.copy(fontSize = greetingStyle.fontSize * 0.85f),
-            softWrap = false,
-        ).size.width > compactGreetingWidth
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BoxWithConstraints(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    val fontScale = remember(greeting, constraints.maxWidth, greetingStyle, textMeasurer) {
-                        listOf(1f, 0.95f, 0.9f, 0.85f).firstOrNull { scale ->
-                            textMeasurer.measure(
-                                text = greeting,
-                                style = greetingStyle.copy(fontSize = greetingStyle.fontSize * scale),
-                                softWrap = false,
-                            ).size.width <= constraints.maxWidth
-                        } ?: 0.85f
-                    }
-                    Text(
-                        modifier = Modifier
-                            .alpha(percentExpanded)
-                            .testTag("home_greeting_text"),
-                        text = greeting,
-                        style = greetingStyle.copy(fontSize = greetingStyle.fontSize * fontScale),
-                    )
-                    if (percentExpanded < 1f) {
-                        BalanceRowMini(
-                            modifier = Modifier
-                                .alpha(alpha = 1f - percentExpanded)
-                                .clickableNoIndication(rememberInteractionSource()) {
-                                    if (hideBalance) onHiddenBalanceClick() else onBalanceClick()
-                                },
-                            currency = currency,
-                            balance = balance,
-                            shortenBigNumbers = true,
-                            hiddenMode = hideBalance,
-                            doubleRowDisplay = true,
-                        )
-                    }
-                }
-                if (!stacked) {
-                    Spacer(Modifier.width(8.dp))
-                    PeriodButton()
-                }
-                Spacer(Modifier.width(52.dp))
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                modifier = Modifier
+                    .alpha(percentExpanded)
+                    .testTag("home_greeting_text"),
+                text = greeting,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = greetingStyle,
+            )
+            if (percentExpanded < 1f) {
+                BalanceRowMini(
+                    modifier = Modifier
+                        .alpha(alpha = 1f - percentExpanded)
+                        .clickableNoIndication(rememberInteractionSource()) {
+                            if (hideBalance) onHiddenBalanceClick() else onBalanceClick()
+                        },
+                    currency = currency,
+                    balance = balance,
+                    shortenBigNumbers = true,
+                    hiddenMode = hideBalance,
+                    doubleRowDisplay = true,
+                )
             }
-            if (stacked) {
-                Spacer(Modifier.height(8.dp))
-                PeriodButton()
-            }
+        }
+        Spacer(Modifier.width(8.dp))
+        CircleButtonFilled(
+            modifier = Modifier
+                .size(44.dp)
+                .horizontalSwipeListener(
+                    sensitivity = 75,
+                    state = rememberSwipeListenerState(),
+                    onSwipeLeft = {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSelectNextMonth()
+                    },
+                    onSwipeRight = {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSelectPreviousMonth()
+                    },
+                ),
+            icon = R.drawable.ic_calendar,
+            contentDescription = periodLabel,
+            backgroundColor = UI.colors.medium,
+            clickAreaPadding = 10.dp,
+        ) {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+            onShowMonthModal()
+        }
+        Spacer(Modifier.width(8.dp))
+        CircleButtonFilled(
+            modifier = Modifier
+                .size(44.dp)
+                .testTag("home_settings_button"),
+            icon = R.drawable.home_more_menu_settings,
+            backgroundColor = UI.colors.medium,
+            clickAreaPadding = 10.dp,
+        ) {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+            onSettingsClick()
         }
     }
 }
@@ -250,7 +228,12 @@ fun CashFlowInfo(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier,
+        modifier = modifier.animateContentSize(
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessLow,
+            ),
+        ),
     ) {
         BalanceRow(
             modifier = Modifier
@@ -388,9 +371,7 @@ private fun RowScope.HeaderCard(
             .clip(UI.shapes.r4)
             .background(backgroundGradient.asHorizontalBrush())
             .testTag(testTag)
-            .clickable(
-                onClick = onClick,
-            ),
+            .homeClickable(onClick = onClick),
     ) {
         Spacer(Modifier.height(12.dp))
 
@@ -400,6 +381,7 @@ private fun RowScope.HeaderCard(
             Spacer(Modifier.width(16.dp))
 
             IvyIcon(
+                modifier = Modifier.size(24.dp),
                 icon = icon,
                 tint = textColor,
             )

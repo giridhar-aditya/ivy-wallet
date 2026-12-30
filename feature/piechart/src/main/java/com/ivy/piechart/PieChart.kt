@@ -111,6 +111,7 @@ private class PieChartView(context: Context) : View(context) {
     private var categoryAmounts = emptyList<CategoryAmount>()
     private var paints = mapOf<Category?, Paint>()
     private var totalAmount = 0.0
+    private val emptyPaint = paintFor(Gray)
 
     val rectangle = RectF(
         0f,
@@ -172,6 +173,17 @@ private class PieChartView(context: Context) : View(context) {
         var startAngle = -90.0
 
         zones.clear()
+
+        if (totalAmount <= 0.0) {
+            canvas.drawArc(
+                rectangle,
+                startAngle.toFloat(),
+                360f,
+                true,
+                emptyPaint
+            )
+            return
+        }
 
         for (categoryAmount in categoryAmounts) {
             val paint = paints[categoryAmount.category] ?: continue

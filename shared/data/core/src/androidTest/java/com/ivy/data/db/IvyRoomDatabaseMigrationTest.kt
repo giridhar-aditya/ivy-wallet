@@ -9,6 +9,7 @@ import com.ivy.data.db.migration.Migration123to124_LoanIncludeDateTime
 import com.ivy.data.db.migration.Migration124to125_LoanEditDateTime
 import com.ivy.data.db.migration.Migration126to127_LoanRecordType
 import com.ivy.data.db.migration.Migration129to130_LoanIncludeNote
+import com.ivy.data.db.migration.Migration132to133_CategoryType
 import com.ivy.data.model.LoanType
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
@@ -26,6 +27,27 @@ class IvyRoomDatabaseMigrationTest {
         listOf(IvyRoomDatabase.DeleteSEMigration()),
         FrameworkSQLiteOpenHelperFactory()
     )
+
+    @Test
+    fun migrate132to133_CategoryType() {
+        val id = UUID.randomUUID().toString()
+        helper.createDatabase(TestDb, 132).apply {
+            execSQL(
+                "INSERT INTO categories (name, color, icon, orderNum, isSynced, isDeleted, id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                arrayOf("Salary", 42, null, 1.0, 1, 0, id),
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(TestDb, 133, true, Migration132to133_CategoryType())
+        db.query("SELECT id, name, type FROM categories").use { cursor ->
+            cursor.moveToFirst() shouldBe true
+            cursor.getString(0) shouldBe id
+            cursor.getString(1) shouldBe "Salary"
+            cursor.getString(2) shouldBe "EXPENSE"
+            cursor.moveToNext() shouldBe false
+        }
+        db.close()
+    }
 
     @Test
     fun migrate129to130_LoanIncludeNote() {

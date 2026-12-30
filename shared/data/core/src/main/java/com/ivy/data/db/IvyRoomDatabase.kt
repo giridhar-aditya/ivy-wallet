@@ -65,6 +65,7 @@ import com.ivy.domain.db.migration.Migration119to120_LoanTransactions
 import com.ivy.domain.db.migration.Migration120to121_DropWishlistItem
 import com.ivy.domain.db.migration.Migration122to123_ExchangeRates
 import com.ivy.domain.db.migration.Migration125to126_Tags
+import com.ivy.data.db.migration.Migration132to133_CategoryType
 
 @Database(
     entities = [
@@ -80,7 +81,7 @@ import com.ivy.domain.db.migration.Migration125to126_Tags
             spec = IvyRoomDatabase.DeleteSEMigration::class
         )
     ],
-    version = 132,
+    version = 133,
     exportSchema = true
 )
 @TypeConverters(RoomTypeConverters::class)
@@ -139,7 +140,8 @@ abstract class IvyRoomDatabase : RoomDatabase() {
             Migration128to129_DeleteIsDeleted(),
             Migration129to130_LoanIncludeNote(),
             Migration130to131_ExcludeFromReports(),
-            Migration131to132_PlannedPaymentsAutopay()
+            Migration131to132_PlannedPaymentsAutopay(),
+            Migration132to133_CategoryType()
         )
 
         @Suppress("SpreadOperator")

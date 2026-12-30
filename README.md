@@ -33,6 +33,22 @@ Ivy Wallet is a free and open source **money management android app**. It's writ
 
 Think of Ivy Wallet as a manual expense tracker that tries to replace the good old spreadsheet for managing your finances.
 
+The custom Home dashboard shows expenses in an outer ring and income in an inner
+ring, with net cash flow in the center. Each ring uses its own category total;
+empty rings stay gray. All/Expenses/Income filters show typed category rows,
+including configured categories with zero activity. Planned payments are included
+in their respective totals until paid, and tapping a row or slice opens transactions
+filtered by category and transaction type.
+
+Categories belong exclusively to Income or Expense. Expense entry and income entry
+offer only matching categories; transfers have no category section. Long-press a
+category on the Categories screen to edit its type. Existing categories migrate as
+Expense without changing historical transactions. Historical amounts whose category
+no longer matches their transaction type remain included under Unspecified on Home.
+Category screens offer only the matching Add income or Add expense action, and the
+transaction type picker is restricted while a category is selected. Home and Accounts
+continue to offer both income and expense actions.
+
 **Do you know? Ask yourself.**
 
 1) How much money do I have in total?

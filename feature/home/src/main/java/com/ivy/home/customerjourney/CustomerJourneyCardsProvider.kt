@@ -59,12 +59,7 @@ class CustomerJourneyCardsProvider @Inject constructor(
   }
 
   companion object {
-    val ACTIVE_CARDS = listOf(
-      adjustBalanceCard(),
-      addPlannedPaymentCard(),
-      didYouKnow_pinAddTransactionWidgetCard(),
-      didYouKnow_expensesPieChart(),
-    )
+    val ACTIVE_CARDS = emptyList<CustomerJourneyCardModel>()
 
     fun adjustBalanceCard() = CustomerJourneyCardModel(
       id = "adjust_balance",

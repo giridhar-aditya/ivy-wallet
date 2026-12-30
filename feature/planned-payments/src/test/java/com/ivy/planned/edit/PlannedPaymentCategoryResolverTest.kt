@@ -3,6 +3,8 @@ package com.ivy.planned.edit
 import androidx.compose.ui.graphics.toArgb
 import com.ivy.data.model.Category
 import com.ivy.data.model.CategoryId
+import com.ivy.data.model.CategoryType
+import com.ivy.base.model.TransactionType
 import com.ivy.data.model.primitive.ColorInt
 import com.ivy.data.model.primitive.IconAsset
 import com.ivy.data.model.primitive.NotBlankTrimmedString
@@ -49,6 +51,7 @@ class PlannedPaymentCategoryResolverTest {
                     color = ColorInt(data.color.toArgb()),
                     icon = data.icon?.let { IconAsset.unsafe(it) },
                     orderNum = categories.size.toDouble(),
+                    type = data.type,
                 )
                 categories += made
                 created += data
@@ -125,6 +128,32 @@ class PlannedPaymentCategoryResolverTest {
         val store = Store(listOf(food, netflix))
 
         resolverFor(store).resolve("NETFLIX", current = food, createIfMissing = true) shouldBe netflix
+        store.created.size shouldBe 0
+    }
+
+    @Test
+    fun `income does not reuse an expense category with the same title`() = runTest {
+        val store = Store(listOf(netflix))
+        val resolver = resolverFor(store)
+        val income = resolver.resolve(
+            "Netflix", current = netflix, createIfMissing = true, type = TransactionType.INCOME,
+        )!!
+
+        income.id shouldNotBe netflix.id
+        income.type shouldBe CategoryType.INCOME
+        store.created.single().type shouldBe CategoryType.INCOME
+        resolver.resolve(
+            "NETFLIX", current = null, createIfMissing = true, type = TransactionType.INCOME,
+        ) shouldBe income
+        store.created.size shouldBe 1
+    }
+
+    @Test
+    fun `changing to income while editing never keeps an expense category`() = runTest {
+        val store = Store(listOf(netflix))
+        resolverFor(store).resolve(
+            "Salary", current = netflix, createIfMissing = false, type = TransactionType.INCOME,
+        ) shouldBe null
         store.created.size shouldBe 0
     }
 

@@ -1,5 +1,8 @@
 package com.ivy.transaction
 
+import com.ivy.data.repository.matches
+import com.ivy.data.repository.transactionType
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -340,11 +343,12 @@ private fun BoxWithConstraintsScope.UI(
             )
         }
 
-        Spacer(Modifier.height(32.dp))
-
-        Category(category = category, onChooseCategory = {
-            chooseCategoryModalVisible = true
-        })
+        if (transactionType != TransactionType.TRANSFER) {
+            Spacer(Modifier.height(32.dp))
+            Category(category = category, onChooseCategory = {
+                chooseCategoryModalVisible = true
+            })
+        }
 
         Spacer(Modifier.height(16.dp))
 
@@ -492,7 +496,7 @@ private fun BoxWithConstraintsScope.UI(
 
         onAmountChanged = {
             onAmountChange(it)
-            if (shouldFocusCategory(category)) {
+            if (transactionType != TransactionType.TRANSFER && shouldFocusCategory(category)) {
                 chooseCategoryModalVisible = true
             } else if (shouldFocusTitle(titleTextFieldValue, transactionType)) {
                 titleFocus.requestFocus()
@@ -516,10 +520,24 @@ private fun BoxWithConstraintsScope.UI(
 
     // Modals
     ChooseCategoryModal(
-        visible = chooseCategoryModalVisible,
+        visible = chooseCategoryModalVisible && transactionType != TransactionType.TRANSFER,
         initialCategory = category,
-        categories = categories,
-        showCategoryModal = { categoryModalData = CategoryModalData(it) },
+        categories = categories.filter { it.type.matches(transactionType) },
+        showCategoryModal = {
+            categoryModalData = CategoryModalData(
+                it,
+                initialType = if (transactionType == TransactionType.INCOME) {
+                    com.ivy.data.model.CategoryType.INCOME
+                } else {
+                    com.ivy.data.model.CategoryType.EXPENSE
+                },
+                allowedType = if (transactionType == TransactionType.INCOME) {
+                    com.ivy.data.model.CategoryType.INCOME
+                } else {
+                    com.ivy.data.model.CategoryType.EXPENSE
+                },
+            )
+        },
         onCategoryChanged = {
             onCategoryChange(it)
             if (shouldFocusTitle(titleTextFieldValue, transactionType)) {
@@ -571,6 +589,7 @@ private fun BoxWithConstraintsScope.UI(
         visible = changeTransactionTypeModalVisible,
         includeTransferType = true,
         initialType = transactionType,
+        allowedType = category?.type?.transactionType,
         dismiss = {
             changeTransactionTypeModalVisible = false
         }

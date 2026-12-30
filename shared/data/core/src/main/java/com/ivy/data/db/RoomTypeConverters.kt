@@ -7,6 +7,7 @@ import com.ivy.base.legacy.toEpochMilli
 import com.ivy.base.model.LoanRecordType
 import com.ivy.base.model.TransactionType
 import com.ivy.data.model.IntervalType
+import com.ivy.data.model.CategoryType
 import com.ivy.data.model.LoanType
 import java.time.Instant
 import java.time.LocalDateTime
@@ -14,6 +15,12 @@ import java.util.*
 
 @SuppressWarnings("unused")
 class RoomTypeConverters {
+    @TypeConverter
+    fun saveCategoryType(value: CategoryType): String = value.name
+
+    @TypeConverter
+    fun parseCategoryType(value: String): CategoryType = CategoryType.valueOf(value)
+
     @TypeConverter
     fun saveDate(localDateTime: LocalDateTime?): Long? = localDateTime?.toEpochMilli()
 

@@ -102,6 +102,12 @@
     <string name="hi">Hi</string>
     <string name="hi_name">Hi %1$s</string>
     <string name="cashflow">Cashflow: %1$s%2$s %3$s</string>
+    <string name="home_cash_flow">Cash flow</string>
+    <string name="home_net_cash_flow">Net cash flow</string>
+    <string name="home_all_categories">All</string>
+    <string name="home_expense_ring">Expenses · outer ring</string>
+    <string name="home_income_ring">Income · inner ring</string>
+    <string name="category_type_locked">Transaction type must match the selected category.</string>
     <string name="search_transactions">Search transactions...</string>
     <string name="ivy_wallet_open_source">Ivy Wallet is open-source</string>
     <string name="savings_goal">Savings goal</string>

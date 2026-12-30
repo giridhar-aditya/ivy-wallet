@@ -1,6 +1,9 @@
 package com.ivy.home
 
 import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -10,25 +13,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -63,11 +63,9 @@ import com.ivy.navigation.SettingsScreen
 import com.ivy.navigation.screenScopedViewModel
 import com.ivy.ui.R
 import com.ivy.piechart.CategoryAmount
-import com.ivy.piechart.PieChart
 import com.ivy.base.model.TransactionType
 import com.ivy.wallet.ui.theme.components.ItemIconM
 import com.ivy.wallet.ui.theme.components.ItemIconMDefaultIcon
-import com.ivy.wallet.ui.theme.components.CircleButtonFilled
 import com.ivy.wallet.ui.theme.findContrastTextColor
 import com.ivy.wallet.ui.theme.toComposeColor
 import com.ivy.wallet.ui.theme.Gray
@@ -75,6 +73,8 @@ import com.ivy.legacy.utils.format
 import com.ivy.navigation.TransactionsScreen
 import com.ivy.navigation.navigation
 import androidx.compose.material3.Text
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -122,6 +122,17 @@ fun BoxWithConstraintsScope.HomeUi(
         initialFirstVisibleItemScrollOffset = ivyContext.transactionsListState
             ?.firstVisibleItemScrollOffset ?: 0
     )
+    val density = LocalDensity.current
+    val headerCollapseDistance = with(density) { 96.dp.toPx() }
+    val headerPercentExpanded by remember(listState, headerCollapseDistance) {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) {
+                0f
+            } else {
+                (1f - listState.firstVisibleItemScrollOffset / headerCollapseDistance).coerceIn(0f, 1f)
+            }
+        }
+    }
 
     var choosePeriodModal: ChoosePeriodModalData? by remember {
         mutableStateOf(null)
@@ -146,7 +157,7 @@ fun BoxWithConstraintsScope.HomeUi(
             )
     ) {
         HomeHeader(
-            expanded = uiState.expanded,
+            percentExpanded = headerPercentExpanded,
             name = uiState.name,
             period = uiState.period,
             currency = baseCurrency,
@@ -157,6 +168,9 @@ fun BoxWithConstraintsScope.HomeUi(
                 choosePeriodModal = ChoosePeriodModalData(
                     period = uiState.period
                 )
+            },
+            onSettingsClick = {
+                nav.navigateTo(SettingsScreen)
             },
             onBalanceClick = {
                 onEvent(HomeEvent.BalanceClick)
@@ -175,9 +189,6 @@ fun BoxWithConstraintsScope.HomeUi(
         HomeLazyColumn(
             hideBalance = uiState.hideBalance,
             hideIncome = uiState.hideIncome,
-            onSetExpand = {
-                onEvent(HomeEvent.SetExpanded(it))
-            },
             balance = uiState.balance,
             onBalanceClick = {
                 onEvent(HomeEvent.BalanceClick)
@@ -199,6 +210,7 @@ fun BoxWithConstraintsScope.HomeUi(
 
             stats = uiState.stats,
             expenseByCategory = uiState.expenseByCategory,
+            incomeByCategory = uiState.incomeByCategory,
             history = uiState.history,
 
             customerJourneyCards = uiState.customerJourneyCards,
@@ -223,18 +235,6 @@ fun BoxWithConstraintsScope.HomeUi(
                 skipAllModalVisible = true
             }
         )
-    }
-
-    CircleButtonFilled(
-        modifier = Modifier
-            .align(Alignment.TopEnd)
-            .statusBarsPadding()
-            .padding(top = 20.dp, end = 24.dp)
-            .testTag("home_settings_button"),
-        icon = R.drawable.home_more_menu_settings,
-        backgroundColor = UI.colors.medium,
-    ) {
-        nav.navigateTo(SettingsScreen)
     }
 
     ChoosePeriodModal(
@@ -266,7 +266,6 @@ fun BoxWithConstraintsScope.HomeUi(
 fun HomeLazyColumn(
     hideBalance: Boolean,
     hideIncome: Boolean,
-    onSetExpand: (Boolean) -> Unit,
     listState: LazyListState,
     period: TimePeriod,
 
@@ -278,6 +277,7 @@ fun HomeLazyColumn(
     balance: BigDecimal,
     stats: IncomeExpensePair,
     expenseByCategory: ImmutableList<CategoryAmount>,
+    incomeByCategory: ImmutableList<CategoryAmount>,
     history: ImmutableList<TransactionHistoryItem>,
 
     customerJourneyCards: ImmutableList<CustomerJourneyCardModel>,
@@ -297,26 +297,12 @@ fun HomeLazyColumn(
 ) {
     val ivyContext = ivyWalletCtx()
 
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                onSetExpand(listState.firstVisibleItemScrollOffset == 0)
-                return super.onPostScroll(consumed, available, source)
-            }
-        }
-    }
-
     val timeProvider = LocalTimeProvider.current
     val timeConverter = LocalTimeConverter.current
     val timeFormatter = LocalTimeFormatter.current
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .nestedScroll(nestedScrollConnection)
             .testTag("home_lazy_column"),
         state = listState
     ) {
@@ -351,70 +337,123 @@ fun HomeLazyColumn(
         }
 
         item {
-            CategoryExpenseOverview(
-                categoryAmounts = expenseByCategory,
-                totalExpenses = expenseByCategory.sumOf { it.amount },
+            CategoryCashFlowOverview(
+                expenses = expenseByCategory,
+                income = incomeByCategory,
                 currency = baseData.baseCurrency,
+                hideBalance = hideBalance,
+                hideIncome = hideIncome,
             )
         }
     }
 }
 
 @Composable
-private fun CategoryExpenseOverview(
-    categoryAmounts: ImmutableList<CategoryAmount>,
-    totalExpenses: Double,
+private fun CategoryCashFlowOverview(
+    expenses: ImmutableList<CategoryAmount>,
+    income: ImmutableList<CategoryAmount>,
     currency: String,
+    hideBalance: Boolean,
+    hideIncome: Boolean,
 ) {
     val nav = navigation()
+    var selectedType by rememberSaveable { mutableStateOf<TransactionType?>(null) }
+    val totalExpenses = expenses.sumOf { it.amount }
+    val totalIncome = income.sumOf { it.amount }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .padding(bottom = 120.dp)
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessLow,
+                ),
+            )
     ) {
         Text(
-            text = stringResource(R.string.expenses),
+            text = stringResource(R.string.home_cash_flow),
             style = UI.typo.b1.style(fontWeight = FontWeight.ExtraBold)
         )
         Spacer(Modifier.height(16.dp))
 
-        if (categoryAmounts.isEmpty()) {
-            Text(
-                modifier = Modifier.padding(vertical = 32.dp),
-                text = "No expenses in this period",
-                style = UI.typo.b2.style(color = UI.colors.gray)
-            )
-            return
-        }
-
-        PieChart(
-            type = TransactionType.EXPENSE,
-            categoryAmounts = categoryAmounts,
-            selectedCategory = null,
-        ) { category ->
+        HomeCashFlowChart(
+            expenses = expenses,
+            income = income,
+            currency = currency,
+            hideBalance = hideBalance,
+            hideIncome = hideIncome,
+        ) { category, type ->
             nav.navigateTo(
                 TransactionsScreen(
                     accountId = null,
                     categoryId = category?.id?.value,
                     unspecifiedCategory = category == null,
+                    transactionType = type,
+                    transactions = if (category == null) {
+                        (if (type == TransactionType.INCOME) income else expenses)
+                            .firstOrNull { it.category == null }?.associatedTransactions.orEmpty()
+                    } else {
+                        emptyList()
+                    },
                 )
             )
         }
 
-        Spacer(Modifier.height(24.dp))
+        Text(
+            text = stringResource(R.string.home_expense_ring),
+            style = UI.typo.c.style(color = HomeExpenseColor),
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.home_income_ring),
+            style = UI.typo.c.style(color = HomeIncomeColor),
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            listOf(null, TransactionType.EXPENSE, TransactionType.INCOME).forEach { type ->
+                FilterChip(
+                    selected = selectedType == type,
+                    onClick = { selectedType = type },
+                    label = {
+                        Text(stringResource(
+                            when (type) {
+                                TransactionType.INCOME -> R.string.income
+                                TransactionType.EXPENSE -> R.string.expenses
+                                else -> R.string.home_all_categories
+                            }
+                        ))
+                    },
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+        }
+        Spacer(Modifier.height(16.dp))
 
-        categoryAmounts.forEach { item ->
-            CategoryExpenseRow(
+        val rows = buildList {
+            if (selectedType != TransactionType.INCOME) {
+                addAll(expenses.map { it to TransactionType.EXPENSE })
+            }
+            if (selectedType != TransactionType.EXPENSE) {
+                addAll(income.map { it to TransactionType.INCOME })
+            }
+        }.sortedByDescending { it.first.amount }
+        rows.forEach { (item, type) ->
+            CategoryCashFlowRow(
                 item = item,
-                totalExpenses = totalExpenses,
+                type = type,
+                total = if (type == TransactionType.INCOME) totalIncome else totalExpenses,
                 currency = currency,
+                hidden = type == TransactionType.INCOME && hideIncome,
             ) {
                 nav.navigateTo(
                     TransactionsScreen(
                         accountId = null,
                         categoryId = item.category?.id?.value,
                         unspecifiedCategory = item.isCategoryUnspecified,
+                        transactionType = type,
+                        transactions = if (item.isCategoryUnspecified) item.associatedTransactions else emptyList(),
                     )
                 )
             }
@@ -424,29 +463,36 @@ private fun CategoryExpenseOverview(
 }
 
 @Composable
-private fun CategoryExpenseRow(
+private fun CategoryCashFlowRow(
     item: CategoryAmount,
-    totalExpenses: Double,
+    type: TransactionType,
+    total: Double,
     currency: String,
+    hidden: Boolean,
     onClick: () -> Unit,
 ) {
     val categoryColor = item.category?.color?.value?.toComposeColor() ?: Gray
+    val typeColor = if (type == TransactionType.INCOME) HomeIncomeColor else HomeExpenseColor
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(UI.shapes.r3)
-            .background(UI.colors.medium, UI.shapes.r3)
-            .clickable(onClick = onClick)
+            .clip(UI.shapes.r4)
+            .background(UI.colors.medium, UI.shapes.r4)
+            .homeClickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ItemIconM(
-            modifier = Modifier.background(categoryColor, CircleShape),
+            modifier = Modifier
+                .size(40.dp)
+                .background(categoryColor, CircleShape),
             iconName = item.category?.icon?.id,
             tint = findContrastTextColor(categoryColor),
             Default = {
                 ItemIconMDefaultIcon(
-                    modifier = Modifier.background(categoryColor, CircleShape),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(categoryColor, CircleShape),
                     iconName = item.category?.icon?.id,
                     defaultIcon = R.drawable.ic_custom_category_m,
                     tint = findContrastTextColor(categoryColor),
@@ -461,8 +507,20 @@ private fun CategoryExpenseRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = if (totalExpenses > 0) {
-                    stringResource(R.string.percent, ((item.amount / totalExpenses) * 100).format(1))
+                modifier = Modifier
+                    .background(typeColor.copy(alpha = 0.15f), CircleShape)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                text = stringResource(
+                    if (type == TransactionType.INCOME) R.string.income else R.string.expense
+                ),
+                style = UI.typo.c.style(color = typeColor, fontWeight = FontWeight.Bold),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = if (hidden) {
+                    "***"
+                } else if (total > 0) {
+                    stringResource(R.string.percent, ((item.amount / total) * 100).format(1))
                 } else {
                     stringResource(R.string.percent, "0")
                 },
@@ -470,8 +528,11 @@ private fun CategoryExpenseRow(
             )
         }
         Text(
-            text = "${item.amount.format(currency)} $currency",
-            style = UI.typo.nB2.style(fontWeight = FontWeight.ExtraBold)
+            text = if (hidden) "***" else {
+                val sign = if (item.amount == 0.0) "" else if (type == TransactionType.INCOME) "+" else "-"
+                "$sign${item.amount.format(currency)} $currency"
+            },
+            style = UI.typo.nB2.style(fontWeight = FontWeight.ExtraBold, color = typeColor)
         )
     }
 }
@@ -500,6 +561,7 @@ private fun BoxWithConstraintsScope.PreviewHomeTab(isDark: Boolean = false) {
                 history = persistentListOf(),
                 stats = IncomeExpensePair.zero(),
                 expenseByCategory = persistentListOf(),
+                incomeByCategory = persistentListOf(),
                 upcoming = LegacyDueSection(
                     trns = persistentListOf(),
                     stats = IncomeExpensePair.zero(),

@@ -1,5 +1,8 @@
 package com.ivy.transaction
 
+import com.ivy.data.repository.matches
+import com.ivy.data.repository.transactionType
+
 import android.annotation.SuppressLint
 import android.content.Context
 import androidx.compose.runtime.Composable
@@ -177,8 +180,13 @@ class EditTransactionViewModel @Inject constructor(
                     screen = screen,
                     accounts = getAccounts
                 ),
-                categoryId = screen.categoryId,
-                type = screen.type,
+                categoryId = if (screen.type == TransactionType.TRANSFER) null else screen.categoryId,
+                type = if (screen.type == TransactionType.TRANSFER) {
+                    TransactionType.TRANSFER
+                } else {
+                    categories.firstOrNull { it.id.value == screen.categoryId }
+                        ?.type?.transactionType ?: screen.type
+                },
                 amount = BigDecimal.ZERO,
                 toAmount = BigDecimal.ZERO
             )
@@ -604,9 +612,17 @@ class EditTransactionViewModel @Inject constructor(
     }
 
     private fun onSetTransactionType(newTransactionType: TransactionType) {
+        val selectedCategory = category
+        if (selectedCategory != null && !selectedCategory.type.matches(newTransactionType)) {
+            viewModelScope.launch { toaster.show(R.string.category_type_locked) }
+            return
+        }
+        val compatibleCategory = category?.takeIf { it.type.matches(newTransactionType) }
         loadedTransaction = loadedTransaction().copy(
-            type = newTransactionType
+            type = newTransactionType,
+            categoryId = compatibleCategory?.id?.value,
         )
+        category = compatibleCategory
         transactionType = newTransactionType
         saveIfEditMode()
     }
@@ -669,6 +685,10 @@ class EditTransactionViewModel @Inject constructor(
     }
 
     private fun createCategory(data: CreateCategoryData) {
+        if (!data.type.matches(transactionType)) {
+            viewModelScope.launch { toaster.show(R.string.category_type_locked) }
+            return
+        }
         viewModelScope.launch {
             categoryCreator.createCategory(data) {
                 categories = sortCategories()
@@ -680,10 +700,15 @@ class EditTransactionViewModel @Inject constructor(
     }
 
     private fun onCategoryChanged(newCategory: Category?) {
+        if (newCategory != null && !newCategory.type.matches(transactionType)) {
+            viewModelScope.launch { toaster.show(R.string.category_type_locked) }
+            return
+        }
+        val compatibleCategory = newCategory?.takeIf { it.type.matches(transactionType) }
         loadedTransaction = loadedTransaction().copy(
-            categoryId = newCategory?.id?.value
+            categoryId = compatibleCategory?.id?.value
         )
-        category = newCategory
+        category = compatibleCategory
 
         saveIfEditMode()
 
@@ -703,9 +728,16 @@ class EditTransactionViewModel @Inject constructor(
     }
 
     private fun editCategory(updatedCategory: Category) {
+        if (!updatedCategory.type.matches(transactionType)) {
+            viewModelScope.launch { toaster.show(R.string.category_type_locked) }
+            return
+        }
         viewModelScope.launch {
             categoryCreator.editCategory(updatedCategory) {
                 categories = sortCategories()
+                if (category?.id == it.id) {
+                    onCategoryChanged(it)
+                }
             }
         }
     }
@@ -752,7 +784,7 @@ class EditTransactionViewModel @Inject constructor(
 
                         else -> loadedTransaction().dateTime
                     },
-                    categoryId = category?.id?.value,
+                    categoryId = if (transactionType == TransactionType.TRANSFER) null else category?.id?.value,
                     isSynced = false
                 )
 

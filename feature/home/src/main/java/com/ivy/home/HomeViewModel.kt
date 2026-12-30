@@ -11,7 +11,9 @@ import com.ivy.base.legacy.Transaction
 import com.ivy.base.legacy.TransactionHistoryItem
 import com.ivy.base.time.TimeConverter
 import com.ivy.base.time.TimeProvider
+import com.ivy.data.model.Category
 import com.ivy.data.repository.CategoryRepository
+import com.ivy.data.repository.matches
 import com.ivy.data.repository.mapper.TransactionMapper
 import com.ivy.domain.features.Features
 import com.ivy.frp.fixUnit
@@ -113,6 +115,7 @@ class HomeViewModel @Inject constructor(
     private var history by mutableStateOf<ImmutableList<TransactionHistoryItem>>(persistentListOf())
     private var stats by mutableStateOf(IncomeExpensePair.zero())
     private var expenseByCategory by mutableStateOf<ImmutableList<CategoryAmount>>(persistentListOf())
+    private var incomeByCategory by mutableStateOf<ImmutableList<CategoryAmount>>(persistentListOf())
     private var balance by mutableStateOf(BigDecimal.ZERO)
     private var buffer by mutableStateOf(
         BufferInfo(
@@ -150,6 +153,7 @@ class HomeViewModel @Inject constructor(
             history = getHistory(),
             stats = getStats(),
             expenseByCategory = expenseByCategory,
+            incomeByCategory = incomeByCategory,
             balance = getBalance(),
             buffer = getBuffer(),
             upcoming = getUpcoming(),
@@ -350,24 +354,34 @@ class HomeViewModel @Inject constructor(
 
         balance = balanceAmount
         stats = incomeExpense
-        expenseByCategory = loadExpenseByCategory(
+        expenseByCategory = loadCategoryAmounts(
             settings.baseCurrency,
-            period.toRange(ivyContext.startDayOfMonth, timeConverter, timeProvider)
+            period.toRange(ivyContext.startDayOfMonth, timeConverter, timeProvider),
+            baseData.categories
+        )
+        incomeByCategory = loadCategoryAmounts(
+            baseCurrency = settings.baseCurrency,
+            range = period.toRange(ivyContext.startDayOfMonth, timeConverter, timeProvider),
+            categories = baseData.categories,
+            type = TransactionType.INCOME,
         )
 
         return Triple(settings, timeRange, balanceAmount)
     }
 
-    internal suspend fun loadExpenseByCategory(
+    internal suspend fun loadCategoryAmounts(
         baseCurrency: String,
         range: FromToTimeRange,
+        categories: List<Category> = baseData.categories,
+        type: TransactionType = TransactionType.EXPENSE,
     ): ImmutableList<CategoryAmount> = ioThread {
         val actual = pieChartAct(
             PieChartAct.Input(
                 baseCurrency = baseCurrency,
                 range = range,
-                type = TransactionType.EXPENSE,
+                type = type,
                 accountIdFilterList = persistentListOf(),
+                normalizeCategoryTypes = true,
             )
         ).categoryAmounts
         val plannedTransactions = plannedPaymentsLogic.dueTransactionsFor(range)
@@ -379,21 +393,42 @@ class HomeViewModel @Inject constructor(
                 PieChartAct.Input(
                     baseCurrency = baseCurrency,
                     range = range,
-                    type = TransactionType.EXPENSE,
+                    type = type,
                     accountIdFilterList = persistentListOf(),
                     existingTransactions = plannedTransactions,
+                    normalizeCategoryTypes = true,
                 )
             ).categoryAmounts
         }
 
-        (actual + planned)
+        val categoryAmounts = (actual + planned)
+            .map { item ->
+                val category = item.category
+                if (category != null && !category.type.matches(type)) {
+                    item.copy(category = null, isCategoryUnspecified = true)
+                } else {
+                    item
+                }
+            }
             .groupBy { it.category?.id?.value }
             .map { (_, amounts) ->
                 amounts.first().copy(
                     amount = amounts.sumOf { it.amount },
+                    associatedTransactions = amounts.flatMap { it.associatedTransactions },
                 )
             }
-            .sortedByDescending { it.amount }
+
+        val usedCategoryIds = categoryAmounts.mapNotNull { it.category?.id?.value }.toSet()
+        val emptyCategories = categories
+            .filter { it.type.matches(type) }
+            .filterNot { it.id.value in usedCategoryIds }
+            .map { CategoryAmount(category = it, amount = 0.0) }
+
+        (categoryAmounts + emptyCategories)
+            .sortedWith(
+                compareByDescending<CategoryAmount> { it.amount }
+                    .thenBy { it.category?.orderNum ?: Double.MAX_VALUE }
+            )
             .toImmutableList()
     }
 

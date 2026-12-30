@@ -1,5 +1,7 @@
 package com.ivy.planned.edit
 
+import com.ivy.data.repository.transactionType
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import com.ivy.wallet.ui.theme.components.IvySwitch
 import com.ivy.design.l0_system.style
@@ -324,6 +326,7 @@ private fun BoxWithConstraintsScope.UI(
         visible = state.transactionTypeModalVisible,
         includeTransferType = false,
         initialType = state.transactionType,
+        allowedType = state.category?.type?.transactionType,
         dismiss = {
             onEvent(EditPlannedScreenEvent.OnTransactionTypeModalVisible(false))
         }

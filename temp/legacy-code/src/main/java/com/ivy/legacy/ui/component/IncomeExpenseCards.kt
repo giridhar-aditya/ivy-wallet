@@ -34,6 +34,7 @@ import com.ivy.wallet.ui.theme.Green
 import com.ivy.wallet.ui.theme.MediumBlack
 import com.ivy.wallet.ui.theme.MediumWhite
 import com.ivy.wallet.ui.theme.components.IvyButton
+import com.ivy.wallet.ui.theme.components.transactionTypeOptions
 import com.ivy.wallet.ui.theme.findContrastTextColor
 import com.ivy.wallet.ui.theme.isDarkColor
 
@@ -51,46 +52,54 @@ fun IncomeExpensesCards(
 
     incomeHeaderCardClicked: () -> Unit = {},
     expenseHeaderCardClicked: () -> Unit = {},
+    transactionTypeFilter: TransactionType? = null,
     onAddTransaction: (TransactionType) -> Unit = {},
 ) {
+    val options = transactionTypeOptions(transactionTypeFilter, includeTransferType = false)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(Modifier.width(16.dp))
 
-        HeaderCard(
-            title = stringRes(R.string.income_uppercase),
-            currencyCode = currency,
-            amount = income,
-            transactionCount = history
-                .filterIsInstance(Transaction::class.java)
-                .count { it.type == TransactionType.INCOME },
-            addButtonText = if (hasAddButtons) stringResource(R.string.add_income) else null,
-            isIncome = true,
+        if (TransactionType.INCOME in options) {
+            HeaderCard(
+                title = stringRes(R.string.income_uppercase),
+                currencyCode = currency,
+                amount = income,
+                transactionCount = history
+                    .filterIsInstance(Transaction::class.java)
+                    .count { it.type == TransactionType.INCOME },
+                addButtonText = if (hasAddButtons) stringResource(R.string.add_income) else null,
+                isIncome = true,
 
-            itemColor = itemColor,
-            onHeaderCardClicked = { incomeHeaderCardClicked() }
-        ) {
-            onAddTransaction(TransactionType.INCOME)
+                itemColor = itemColor,
+                onHeaderCardClicked = { incomeHeaderCardClicked() }
+            ) {
+                onAddTransaction(TransactionType.INCOME)
+            }
         }
 
-        Spacer(Modifier.width(12.dp))
+        if (options.size == 2) {
+            Spacer(Modifier.width(12.dp))
+        }
 
-        HeaderCard(
-            title = stringRes(R.string.expenses_uppercase),
-            currencyCode = currency,
-            amount = expenses,
-            transactionCount = history
-                .filterIsInstance(Transaction::class.java)
-                .count { it.type == TransactionType.EXPENSE },
-            addButtonText = if (hasAddButtons) stringResource(R.string.add_expense) else null,
-            isIncome = false,
+        if (TransactionType.EXPENSE in options) {
+            HeaderCard(
+                title = stringRes(R.string.expenses_uppercase),
+                currencyCode = currency,
+                amount = expenses,
+                transactionCount = history
+                    .filterIsInstance(Transaction::class.java)
+                    .count { it.type == TransactionType.EXPENSE },
+                addButtonText = if (hasAddButtons) stringResource(R.string.add_expense) else null,
+                isIncome = false,
 
-            itemColor = itemColor,
-            onHeaderCardClicked = { expenseHeaderCardClicked() }
-        ) {
-            onAddTransaction(TransactionType.EXPENSE)
+                itemColor = itemColor,
+                onHeaderCardClicked = { expenseHeaderCardClicked() }
+            ) {
+                onAddTransaction(TransactionType.EXPENSE)
+            }
         }
 
         Spacer(Modifier.width(16.dp))

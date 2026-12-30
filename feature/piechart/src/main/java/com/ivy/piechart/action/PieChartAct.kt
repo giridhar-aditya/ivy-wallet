@@ -10,6 +10,7 @@ import com.ivy.data.model.primitive.ColorInt
 import com.ivy.data.model.primitive.IconAsset
 import com.ivy.data.model.primitive.NotBlankTrimmedString
 import com.ivy.data.repository.CategoryRepository
+import com.ivy.data.repository.matches
 import com.ivy.design.l0_system.RedLight
 import com.ivy.frp.Pure
 import com.ivy.frp.SideEffect
@@ -58,13 +59,26 @@ class PieChartAct @Inject constructor(
         val accountsUsed = it.first
         val accountIdFilterSet = it.second
 
-        val transactions = existingTransactions.ifEmpty {
+        val originalTransactions = existingTransactions.ifEmpty {
             trnsWithRangeAndAccFiltersAct(
                 TrnsWithRangeAndAccFiltersAct.Input(
                     range = range,
                     accountIdFilterSet = accountIdFilterSet
                 )
             )
+        }
+        val transactions = if (normalizeCategoryTypes) {
+            val categories = categoryRepository.findAll().associateBy { it.id.value }
+            originalTransactions.map { transaction ->
+                val category = categories[transaction.categoryId]
+                if (category != null && !category.type.matches(transaction.type)) {
+                    transaction.copy(categoryId = null)
+                } else {
+                    transaction
+                }
+            }
+        } else {
+            originalTransactions
         }
 
         Pair(accountsUsed, transactions)
@@ -86,11 +100,13 @@ class PieChartAct @Inject constructor(
                 baseCurrency = baseCurrency,
                 allCategories = suspend {
                     // add null element for unspecified category
-                    categoryRepository.findAll().plus(null)
+                    categoryRepository.findAll()
+                        .filter { !normalizeCategoryTypes || it.type.matches(type) }
+                        .plus(null)
                 },
                 transactions = suspend { transactions },
                 accountsUsed = suspend { accountsUsed },
-                addAssociatedTransToCategoryAmt = existingTransactions.isNotEmpty()
+                addAssociatedTransToCategoryAmt = existingTransactions.isNotEmpty() || normalizeCategoryTypes
             )
         } then {
             addAccountTransfersCategory(
@@ -291,6 +307,7 @@ class PieChartAct @Inject constructor(
         val treatTransferAsIncExp: Boolean = false,
         val showAccountTransfersCategory: Boolean = treatTransferAsIncExp,
         val existingTransactions: List<Transaction> = emptyList(),
+        val normalizeCategoryTypes: Boolean = false,
     )
 
     data class Output(val totalAmount: Double, val categoryAmounts: ImmutableList<CategoryAmount>)

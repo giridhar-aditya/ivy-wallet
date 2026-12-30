@@ -670,6 +670,30 @@ class TransactionsViewModel @Inject constructor(
         ).toImmutableList()
     }
 
+    private suspend fun initForUnspecifiedTransactions(
+        transactions: List<Transaction>,
+        type: TransactionType,
+    ) {
+        initWithTransactions.value = true
+        val filtered = transactions.filter { it.type == type }
+        val stats = calcTrnsIncomeExpenseAct(
+            LegacyCalcTrnsIncomeExpenseAct.Input(
+                transactions = filtered,
+                accounts = accounts.value,
+                baseCurrency = baseCurrency.value,
+            )
+        )
+        income.doubleValue = stats.income.toDouble()
+        expenses.doubleValue = stats.expense.toDouble()
+        balance.doubleValue = income.doubleValue - expenses.doubleValue
+        history.value = trnsWithDateDivsAct(
+            LegacyTrnsWithDateDivsAct.Input(
+                baseCurrency = baseCurrency.value,
+                transactions = filtered,
+            )
+        ).toImmutableList()
+    }
+
     private fun reset() {
         account.value = null
         category.value = null
@@ -871,6 +895,11 @@ class TransactionsViewModel @Inject constructor(
                         screen.accountIdFilterList,
                         screen.transactions
                     )
+                }
+
+                screen.unspecifiedCategory == true && screen.transactions.isNotEmpty() &&
+                        screen.transactionType != null && screen.transactionType != TransactionType.TRANSFER -> {
+                    initForUnspecifiedTransactions(screen.transactions, requireNotNull(screen.transactionType))
                 }
 
                 screen.unspecifiedCategory == true && screen.transactions.isNotEmpty() -> {

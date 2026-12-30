@@ -2,8 +2,10 @@ package com.ivy.data.db.entity
 
 import androidx.annotation.Keep
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.PrimaryKey
 import com.ivy.base.kotlinxserilzation.KSerializerUUID
+import com.ivy.data.model.CategoryType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.util.*
@@ -32,5 +34,8 @@ data class CategoryEntity(
     @PrimaryKey
     @SerialName("id")
     @Serializable(with = KSerializerUUID::class)
-    val id: UUID = UUID.randomUUID()
+    val id: UUID = UUID.randomUUID(),
+    @SerialName("type")
+    @ColumnInfo(defaultValue = "'EXPENSE'")
+    val type: CategoryType = CategoryType.EXPENSE,
 )

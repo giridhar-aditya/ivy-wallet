@@ -24,6 +24,7 @@ data class HomeState(
     val history: ImmutableList<TransactionHistoryItem>,
     val stats: IncomeExpensePair,
     val expenseByCategory: ImmutableList<CategoryAmount>,
+    val incomeByCategory: ImmutableList<CategoryAmount>,
 
     val balance: BigDecimal,
 

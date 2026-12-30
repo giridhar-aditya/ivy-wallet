@@ -253,6 +253,9 @@ class CategoriesViewModel @Inject constructor(
             when (event) {
                 is CategoriesScreenEvent.OnReorder -> reorder(event.newOrder, event.sortOrder)
                 is CategoriesScreenEvent.OnCreateCategory -> createCategory(event.createCategoryData)
+                is CategoriesScreenEvent.OnEditCategory -> {
+                    categoryCreator.editCategory(event.category) { loadCategories() }
+                }
                 is CategoriesScreenEvent.OnReorderModalVisible -> {
                     reorderModalVisible.value = event.visible
                 }

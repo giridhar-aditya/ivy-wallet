@@ -39,6 +39,14 @@ import com.ivy.wallet.ui.theme.modal.ModalSet
 import com.ivy.wallet.ui.theme.modal.ModalTitle
 import java.util.UUID
 
+internal fun transactionTypeOptions(
+    allowedType: TransactionType?,
+    includeTransferType: Boolean,
+): List<TransactionType> = TransactionType.entries.filter {
+    (allowedType == null || it == allowedType) &&
+        (includeTransferType || it != TransactionType.TRANSFER)
+}
+
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
 @Suppress("ParameterNaming")
 @Composable
@@ -49,10 +57,12 @@ fun BoxWithConstraintsScope.ChangeTransactionTypeModal(
     initialType: TransactionType,
     id: UUID = UUID.randomUUID(),
     dismiss: () -> Unit,
+    allowedType: TransactionType? = null,
     onTransactionTypeChanged: (TransactionType) -> Unit
 ) {
-    var transactionType by remember(id) {
-        mutableStateOf(initialType)
+    val options = transactionTypeOptions(allowedType, includeTransferType)
+    var transactionType by remember(id, allowedType) {
+        mutableStateOf(allowedType ?: initialType)
     }
 
     IvyModal(
@@ -75,37 +85,42 @@ fun BoxWithConstraintsScope.ChangeTransactionTypeModal(
 
         Spacer(Modifier.height(32.dp))
 
-        TransactionTypeButton(
-            transactionType = TransactionType.INCOME,
-            selected = transactionType == TransactionType.INCOME,
-            selectedGradient = GradientGreen,
-            textSelectedColor = White
-        ) {
-            transactionType = TransactionType.INCOME
-            save(
-                transactionType = transactionType,
-                onTransactionTypeChanged = onTransactionTypeChanged,
-                dismiss = dismiss,
-            )
+        if (TransactionType.INCOME in options) {
+            TransactionTypeButton(
+                transactionType = TransactionType.INCOME,
+                selected = transactionType == TransactionType.INCOME,
+                selectedGradient = GradientGreen,
+                textSelectedColor = White
+            ) {
+                transactionType = TransactionType.INCOME
+                save(
+                    transactionType = transactionType,
+                    onTransactionTypeChanged = onTransactionTypeChanged,
+                    dismiss = dismiss,
+                )
+            }
         }
 
-        Spacer(Modifier.height(12.dp))
-
-        TransactionTypeButton(
-            transactionType = TransactionType.EXPENSE,
-            selected = transactionType == TransactionType.EXPENSE,
-            selectedGradient = Gradient(UI.colors.pureInverse, UI.colors.gray),
-            textSelectedColor = UI.colors.pure
-        ) {
-            transactionType = TransactionType.EXPENSE
-            save(
-                transactionType = transactionType,
-                onTransactionTypeChanged = onTransactionTypeChanged,
-                dismiss = dismiss,
-            )
+        if (TransactionType.EXPENSE in options) {
+            if (TransactionType.INCOME in options) {
+                Spacer(Modifier.height(12.dp))
+            }
+            TransactionTypeButton(
+                transactionType = TransactionType.EXPENSE,
+                selected = transactionType == TransactionType.EXPENSE,
+                selectedGradient = Gradient(UI.colors.pureInverse, UI.colors.gray),
+                textSelectedColor = UI.colors.pure
+            ) {
+                transactionType = TransactionType.EXPENSE
+                save(
+                    transactionType = transactionType,
+                    onTransactionTypeChanged = onTransactionTypeChanged,
+                    dismiss = dismiss,
+                )
+            }
         }
 
-        if (includeTransferType) {
+        if (TransactionType.TRANSFER in options) {
             Spacer(Modifier.height(12.dp))
 
             TransactionTypeButton(

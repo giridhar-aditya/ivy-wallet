@@ -2,6 +2,8 @@ package com.ivy.data.repository.mapper
 
 import com.ivy.data.db.entity.CategoryEntity
 import com.ivy.data.model.CategoryId
+import com.ivy.data.model.CategoryType
+import kotlinx.serialization.json.Json
 import com.ivy.data.model.primitive.ColorInt
 import com.ivy.data.model.primitive.NotBlankTrimmedString
 import io.kotest.assertions.arrow.core.shouldBeLeft
@@ -106,6 +108,27 @@ class CategoryMapperTest {
 
         // then
         result.shouldBeRight()
+    }
+
+    @Test
+    fun `category type survives persistence and backup round trips`() {
+        CategoryType.entries.forEach { type ->
+            val entity = ValidEntity.copy(type = type)
+            val domain = with(mapper) { entity.toDomain() }.shouldBeRight()
+            domain.type shouldBe type
+            val saved = with(mapper) { domain.toEntity() }
+            saved.type shouldBe type
+            Json.decodeFromString<CategoryEntity>(
+                Json.encodeToString(CategoryEntity.serializer(), saved)
+            ).type shouldBe type
+        }
+    }
+
+    @Test
+    fun `old backup categories without a type restore as expense`() {
+        Json.decodeFromString<CategoryEntity>(
+            """{"name":"Home","color":42,"id":"${CategoryId.value}"}"""
+        ).type shouldBe CategoryType.EXPENSE
     }
 
     companion object {

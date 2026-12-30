@@ -177,7 +177,9 @@ private fun BoxWithConstraintsScope.UI(
                 categoryData = categoryData,
                 compactModeEnabled = state.compactCategoriesModeEnabled,
                 onLongClick = {
-                    onEvent(CategoriesScreenEvent.OnReorderModalVisible(true))
+                    onEvent(CategoriesScreenEvent.OnCategoryModalVisible(
+                        CategoryModalData(category = categoryData.category, autoFocusKeyboard = false)
+                    ))
                 }
             ) {
                 nav.navigateTo(
@@ -234,7 +236,7 @@ private fun BoxWithConstraintsScope.UI(
         onCreateCategory = {
             onEvent(CategoriesScreenEvent.OnCreateCategory(it))
         },
-        onEditCategory = { },
+        onEditCategory = { onEvent(CategoriesScreenEvent.OnEditCategory(it)) },
         dismiss = {
             onEvent(CategoriesScreenEvent.OnCategoryModalVisible(null))
         }
@@ -362,7 +364,9 @@ private fun CompactCategoryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = category.name.value,
+                    text = category.name.value + " · " + stringResource(
+                        if (category.type == com.ivy.data.model.CategoryType.INCOME) R.string.income else R.string.expense
+                    ),
                     style = UI.typo.b2.style(
                         fontWeight = FontWeight.Bold
                     )
@@ -530,7 +534,9 @@ private fun CategoryHeader(
             Spacer(Modifier.width(8.dp))
 
             Text(
-                text = category.name.value,
+                text = category.name.value + " · " + stringResource(
+                    if (category.type == com.ivy.data.model.CategoryType.INCOME) R.string.income else R.string.expense
+                ),
                 style = UI.typo.b1.style(
                     color = contrastColor,
                     fontWeight = FontWeight.ExtraBold

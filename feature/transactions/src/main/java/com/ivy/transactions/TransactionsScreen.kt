@@ -1,5 +1,7 @@
 package com.ivy.transactions
 
+import com.ivy.data.repository.transactionType
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -710,6 +712,11 @@ private fun Header(
             expenses = expenses,
 
             hasAddButtons = true,
+            transactionTypeFilter = if (account == null) {
+                category?.type?.transactionType ?: screen.transactionType
+            } else {
+                null
+            },
 
             itemColor = itemColor,
             incomeHeaderCardClicked = {

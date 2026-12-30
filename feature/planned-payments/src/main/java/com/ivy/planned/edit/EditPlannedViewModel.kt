@@ -1,5 +1,7 @@
 package com.ivy.planned.edit
 
+import com.ivy.data.repository.matches
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -405,8 +407,15 @@ class EditPlannedViewModel @Inject constructor(
     }
 
     private fun updateTransactionType(newTransactionType: TransactionType) {
+        val selectedCategory = category
+        if (selectedCategory != null && !selectedCategory.type.matches(newTransactionType)) {
+            timber.log.Timber.w("Cannot change transaction type while using an incompatible category")
+            return
+        }
+        category = category?.takeIf { it.type.matches(newTransactionType) }
         loadedRule = loadedRule().copy(
-            type = newTransactionType
+            type = newTransactionType,
+            categoryId = category?.id?.value,
         )
         this@EditPlannedViewModel.transactionType = newTransactionType
 
@@ -427,7 +436,12 @@ class EditPlannedViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 ioThread {
-                    category = categoryResolver.resolve(title, current = category, createIfMissing = closeScreen)
+                    category = categoryResolver.resolve(
+                        title,
+                        current = category,
+                        createIfMissing = closeScreen,
+                        type = transactionType ?: error("no transaction type"),
+                    )
                     loadedRule = loadedRule().copy(
                         type = transactionType ?: error("no transaction type"),
                         startDate = with(timeConverter) { startDate?.toUTC() }
