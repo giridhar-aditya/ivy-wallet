@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ivy.base.model.TransactionType
@@ -113,6 +114,8 @@ fun LazyItemScope.PlannedPaymentCard(
             Text(
                 modifier = Modifier.padding(horizontal = 24.dp),
                 text = plannedPayment.title!!,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 style = UI.typo.b1.style(
                     fontWeight = FontWeight.ExtraBold,
                     color = UI.colors.pureInverse
@@ -160,6 +163,9 @@ private fun PlannedPaymentHeaderRow(
                 plannedPayment.categoryId?.let { targetId -> categories.find { it.id.value == targetId } }
             if (category != null) {
                 IvyButton(
+                    modifier = Modifier.weight(1f, fill = false),
+                    textMaxLines = 1,
+                    textOverflow = TextOverflow.Ellipsis,
                     iconTint = findContrastTextColor(category.color.value.toComposeColor()),
                     iconStart = getCustomIconIdS(
                         category.icon?.id,
@@ -187,6 +193,9 @@ private fun PlannedPaymentHeaderRow(
 
             val account = accounts.find { it.id == plannedPayment.accountId }
             IvyButton(
+                modifier = Modifier.weight(1f, fill = false),
+                textMaxLines = 1,
+                textOverflow = TextOverflow.Ellipsis,
                 backgroundGradient = Gradient.solid(UI.colors.pure),
                 text = account?.name ?: stringResource(R.string.deleted),
                 iconTint = UI.colors.pureInverse,
@@ -207,6 +216,8 @@ private fun PlannedPaymentHeaderRow(
                     )
                 }
             }
+
+            Spacer(Modifier.width(20.dp))
         }
     }
 }

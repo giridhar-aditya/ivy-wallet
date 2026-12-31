@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,8 @@ fun IvyButton(
     padding: Dp = 12.dp,
     iconEdgePadding: Dp = 12.dp,
     iconTextPadding: Dp = 4.dp,
+    textMaxLines: Int = Int.MAX_VALUE,
+    textOverflow: TextOverflow = TextOverflow.Clip,
     onClick: () -> Unit
 ) {
     Row(
@@ -111,7 +114,9 @@ fun IvyButton(
                 vertical = padding,
             ),
             text = text,
-            style = textStyle
+            style = textStyle,
+            maxLines = textMaxLines,
+            overflow = textOverflow
         )
 
         if (!wrapContentMode) {
